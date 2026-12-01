@@ -27,6 +27,19 @@ export interface AddArticleModalProps {
 const RESPONSIBILITY_NOTICE =
   'La clasificación obtenida es únicamente orientativa. El expedidor es responsable de verificar y declarar la posición arancelaria para el correcto tratamiento del envío. Correo Argentino y VUCE no responden por errores en la posición arancelaria declarada.'
 
+/**
+ * D-17 (01/12/2026): los pesos admiten hasta 3 decimales. Deja solo dígitos y un
+ * separador decimal (punto o coma) y corta lo que pase del tercer decimal.
+ */
+const WEIGHT_MAX_DECIMALS = 3
+const limitWeightDecimals = (value: string) => {
+  const clean = value.replace(/[^\d.,]/g, '')
+  const match = /^(\d*)([.,])?(\d*)/.exec(clean)
+  if (match === null) return ''
+  const [, whole = '', separator, decimals = ''] = match
+  return separator === undefined ? whole : `${whole}${separator}${decimals.slice(0, WEIGHT_MAX_DECIMALS)}`
+}
+
 const toNumber = (value: string) => {
   const n = Number(value.replace(',', '.'))
   return Number.isFinite(n) && n > 0 ? n : null
@@ -281,9 +294,10 @@ export function AddArticleModal({
                 label="Peso unitario (Kg)"
                 placeholder="Peso unitario (Kg)"
                 inputMode="decimal"
+                hint="Hasta 3 decimales. Ej.: 0,582"
                 value={unitWeight}
                 {...articleForm.field('unitWeight')}
-                onChange={(event) => setUnitWeight(event.currentTarget.value.replace(/[^\d.,]/g, ''))}
+                onChange={(event) => setUnitWeight(limitWeightDecimals(event.currentTarget.value))}
               />
             </div>
 
