@@ -1,0 +1,314 @@
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useNavigate } from 'react-router-dom'
+import { PageContainer } from '@/shared/layout/PageContainer'
+import { Button } from '@/shared/ui/Button'
+import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
+import { Modal } from '@/shared/ui/Modal'
+import { useToast } from '@/shared/ui/Toast'
+import internacionalIcon from '@/assets/icons/internacional.svg'
+import { setFlowStep } from '@/demo/flow/flowProgress'
+import { ScopeSwitch } from '../components/ScopeSwitch'
+import {
+  STATUS_LABELS,
+  canDelete,
+  canModify,
+  removeInternationalShipment,
+  rowAction,
+  useInternationalShipments,
+} from '../store/internationalShipments'
+import type { InternationalShipmentRow } from '../store/internationalShipments'
+import styles from './InternationalShipmentsListPage.module.css'
+
+function KebabIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <circle cx="10" cy="4.5" r="1.6" />
+      <circle cx="10" cy="10" r="1.6" />
+      <circle cx="10" cy="15.5" r="1.6" />
+    </svg>
+  )
+}
+
+function CopyIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <rect x="5" y="5" width="8.5" height="8.5" rx="1.5" stroke="currentColor" strokeWidth="1.3" />
+      <path d="M3 10.5V3.5A1 1 0 0 1 4 2.5h6.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+/** Menú de tres puntos (HTML de la PM v2): Ver detalle, Modificar y Eliminar. */
+function RowMenu({
+  row,
+  onDetail,
+  onModify,
+  onDelete,
+}: {
+  readonly row: InternationalShipmentRow
+  readonly onDetail: () => void
+  readonly onModify: () => void
+  readonly onDelete: () => void
+}) {
+  const [position, setPosition] = useState<{ top: number; left: number } | null>(null)
+  const open = position !== null
+  const rootRef = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const setOpen = (value: boolean) => {
+    if (!value) return setPosition(null)
+    const rect = rootRef.current?.getBoundingClientRect()
+    if (rect !== undefined) setPosition({ top: rect.bottom + 4, left: rect.left })
+  }
+
+  // El menú va en un portal con posición fija: la tabla tiene scroll interno y lo recortaría.
+  useEffect(() => {
+    if (!open) return
+    const close = () => setPosition(null)
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as Node
+      if (!rootRef.current?.contains(target) && !menuRef.current?.contains(target)) close()
+    }
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && close()
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('resize', close)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('resize', close)
+    }
+  }, [open])
+
+  const item = (label: string, enabled: boolean, action: () => void, hint?: string) => (
+    <button
+      type="button"
+      role="menuitem"
+      className={styles.menuItem}
+      disabled={!enabled}
+      title={enabled ? undefined : hint}
+      onClick={() => {
+        setOpen(false)
+        action()
+      }}
+    >
+      {label}
+    </button>
+  )
+
+  return (
+    <div ref={rootRef} className={styles.menuRoot}>
+      <button
+        type="button"
+        className={styles.kebab}
+        aria-label="Más acciones"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <KebabIcon />
+      </button>
+      {position !== null &&
+        createPortal(
+          <div ref={menuRef} className={styles.menu} role="menu" style={{ top: position.top, left: position.left }}>
+            {item('Ver detalle', true, onDetail)}
+            {item('Modificar', canModify(row), onModify, 'Solo sin pago, sin ID de Zonos y sin factura E.')}
+            {item('Eliminar', canDelete(row), onDelete, 'Solo envíos sin pago.')}
+          </div>,
+          document.body,
+        )}
+    </div>
+  )
+}
+
+function invoiceCell(row: InternationalShipmentRow) {
+  if (!row.commercial) {
+    return (
+      <>
+        No requiere factura
+        <span className={styles.subtle}>{row.category}</span>
+      </>
+    )
+  }
+  if (row.invoiceE !== undefined) {
+    return (
+      <>
+        {row.invoiceE}
+        <span className={styles.subtle}>Factura E cargada</span>
+      </>
+    )
+  }
+  return (
+    <>
+      Pendiente
+      <span className={styles.subtle}>Se carga en Gestionar</span>
+    </>
+  )
+}
+
+/** Columna «Declaración Zonos»: «No aplica» si el destino no usa Zonos. */
+function zonosCell(row: InternationalShipmentRow) {
+  if (row.noZonos === true) return 'No aplica'
+  return row.zonosId ?? 'Pendiente'
+}
+
+function statusCell(row: InternationalShipmentRow) {
+  if (row.status === 'LISTO') {
+    return (
+      <span className={styles.statusReady}>
+        {STATUS_LABELS.LISTO} {row.readyUntil}
+      </span>
+    )
+  }
+  if (row.status === 'CADUCADO') return <span className={styles.statusExpired}>{STATUS_LABELS.CADUCADO}</span>
+  return STATUS_LABELS[row.status]
+}
+
+/**
+ * Mis envíos internacional — Figma 15876:37121.
+ * D-05: pendientes y pagados en una sola lista. D-07/D-08: «Gestionar» o «Crear rótulo».
+ * D-04: «Crear rótulo» abre el rótulo en una pestaña nueva y acá el modal de aviso.
+ */
+export function InternationalShipmentsListPage() {
+  const navigate = useNavigate()
+  const { showToast } = useToast()
+  const rows = useInternationalShipments()
+  const [labelModalOpen, setLabelModalOpen] = useState(false)
+  useEffect(() => setFlowStep('MIS_ENVIOS'), [])
+  const [toDelete, setToDelete] = useState<InternationalShipmentRow | null>(null)
+
+  const createLabel = (row: InternationalShipmentRow) => {
+    window.open(`/rotulo/${row.id}`, '_blank', 'noopener')
+    setLabelModalOpen(true)
+  }
+
+  const copyTracking = async (tracking: string) => {
+    try {
+      await navigator.clipboard.writeText(tracking)
+      showToast('Número de seguimiento copiado.', 'success')
+    } catch {
+      showToast('No se pudo copiar el número de seguimiento.', 'danger')
+    }
+  }
+
+  return (
+    <PageContainer width="full" className={styles.page}>
+      <div className={styles.header}>
+        <h1 className={styles.title}>Mis envíos</h1>
+        <ScopeSwitch
+          className={styles.scope}
+          value="internacional"
+          onChange={(scope) => {
+            if (scope === 'nacional') navigate('/')
+          }}
+        />
+      </div>
+
+      <div className={styles.tableWrap}>
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              <th aria-label="Acciones" />
+              <th>Producto</th>
+              <th>Fecha</th>
+              <th>Sucursal de origen</th>
+              <th>Destinatario</th>
+              <th>Destino</th>
+              <th>Declaración Zonos</th>
+              <th>Factura</th>
+              <th>Seguimiento</th>
+              <th>Estado</th>
+              <th aria-label="Acción principal" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.id}>
+                <td>
+                  <RowMenu
+                    row={row}
+                    onDetail={() => showToast('«Ver detalle» todavía no está en el prototipo.', 'info')}
+                    onModify={() => navigate('/internacional')}
+                    onDelete={() => setToDelete(row)}
+                  />
+                </td>
+                <td>
+                  <img src={internacionalIcon} alt="Envío internacional" className={styles.productIcon} />
+                </td>
+                <td>{row.date}</td>
+                <td>{row.originBranch}</td>
+                <td>{row.recipient}</td>
+                <td>{row.destination}</td>
+                <td>{zonosCell(row)}</td>
+                <td className={styles.stacked}>{invoiceCell(row)}</td>
+                <td>
+                  {row.tracking !== null && (
+                    <span className={styles.tracking}>
+                      {row.tracking}
+                      <button
+                        type="button"
+                        className={styles.copy}
+                        aria-label={`Copiar ${row.tracking}`}
+                        onClick={() => void copyTracking(row.tracking ?? '')}
+                      >
+                        <CopyIcon />
+                      </button>
+                    </span>
+                  )}
+                </td>
+                <td className={styles.status}>{statusCell(row)}</td>
+                <td className={styles.actionCell}>
+                  {rowAction(row.status) === 'CREAR_ROTULO' ? (
+                    // Figma: Buttons 2.0 · Size=S · Primary (más cuadrado que Buttons v1.0).
+                    <button
+                      type="button"
+                      className={`${styles.rowButton} ${styles.rowPrimary}`}
+                      onClick={() => createLabel(row)}
+                    >
+                      Crear rótulo
+                    </button>
+                  ) : (
+                    // Figma: Buttons 2.0 · Size=S · Secondary.
+                    <button
+                      type="button"
+                      className={`${styles.rowButton} ${styles.rowSecondary}`}
+                      onClick={() => navigate(`/internacional/envios/${row.id}/gestionar`)}
+                    >
+                      Gestionar
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* D-04 / Figma 16125:38673 */}
+      <Modal isOpen={labelModalOpen} onClose={() => setLabelModalOpen(false)} title="Mensaje" size="md"
+        footer={
+          <Button variant="primary" onClick={() => setLabelModalOpen(false)}>
+            Aceptar
+          </Button>
+        }
+      >
+        <p className={styles.modalText}>Mientras procesamos tus rótulos, podés seguir operando con normalidad</p>
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={toDelete !== null}
+        onClose={() => setToDelete(null)}
+        onConfirm={() => {
+          if (toDelete !== null) removeInternationalShipment(toDelete.id)
+          setToDelete(null)
+        }}
+        title="Eliminar envío"
+        description="¿Querés eliminar este envío? No se puede deshacer."
+        confirmLabel="Eliminar"
+        tone="danger"
+      />
+    </PageContainer>
+  )
+}

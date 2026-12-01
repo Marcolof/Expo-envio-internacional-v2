@@ -1,0 +1,251 @@
+/**
+ * Catálogo de simulaciones del panel de la maqueta.
+ *
+ * NO forma parte del producto. Cada control simula la respuesta de un servicio
+ * externo (ARCA, Zonos, Mercado Pago) o un dato de la cuenta, para recorrer las
+ * ramas del flujo sin backend.
+ *
+ * Fuente: panel de control del HTML de la PM (v2, 26/11) — fuente 3 del orden
+ * de verdad (`documentation/ALINEACION-FIGMA-PROTO.md` §1). Se adapta: se quita
+ * lo que está fuera de alcance (masivo) y cada control declara en qué pantallas
+ * tiene efecto, para que el panel muestre primero lo que sirve donde estás.
+ *
+ * `ready: false` = la pantalla que lo usa todavía no está en el prototipo; el
+ * control se ve pero queda deshabilitado con esa aclaración.
+ */
+
+import type { FlowStepId } from '../flow/flowProgress'
+
+export type SimulationControlType = 'select' | 'toggle'
+
+export interface SimulationOption {
+  readonly value: string
+  readonly label: string
+}
+
+export interface SimulationControl {
+  readonly id: string
+  readonly type: SimulationControlType
+  readonly label: string
+  /** Para `select`. */
+  readonly options?: readonly SimulationOption[]
+  readonly defaultValue: string | boolean
+  /** Rutas donde el control tiene efecto (prefijo de `pathname`). */
+  readonly routes: readonly string[]
+  /**
+   * Pantallas (pasos del flujo) donde el control tiene efecto. Varias pantallas
+   * comparten ruta (Gestionar): con esto «En esta pantalla» muestra sólo los
+   * errores y estados de la pantalla visible. Sin `steps`, alcanza con la ruta.
+   */
+  readonly steps?: readonly FlowStepId[]
+  /** «Para probar: …». Explica dónde se ve el efecto. */
+  readonly howToTest: string
+  readonly ready: boolean
+}
+
+export interface SimulationGroup {
+  readonly id: string
+  readonly title: string
+  readonly controls: readonly SimulationControl[]
+}
+
+export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
+  {
+    id: 'cuenta',
+    title: 'Cuenta',
+    controls: [
+      {
+        id: 'perfil',
+        type: 'select',
+        label: 'Perfil del usuario',
+        options: [
+          { value: 'individuo', label: 'Individuo' },
+          { value: 'pyme', label: 'Pyme' },
+          { value: 'sucursal', label: 'Sucursal' },
+          { value: 'franquicia', label: 'Franquicia' },
+        ],
+        defaultValue: 'individuo',
+        routes: ['/'],
+        howToTest: 'Cambia qué opciones de alta ve el usuario.',
+        ready: false,
+      },
+      {
+        id: 'renaper',
+        type: 'toggle',
+        label: 'Usuario validado ante RENAPER',
+        defaultValue: true,
+        routes: ['/'],
+        howToTest: 'Sin validar, Internacional pide validar la identidad antes de seguir.',
+        ready: false,
+      },
+    ],
+  },
+  {
+    id: 'fines-comerciales',
+    title: 'Fines comerciales · ARCA',
+    controls: [
+      {
+        id: 'cuentaConCuit',
+        type: 'toggle',
+        label: 'La cuenta tiene CUIT',
+        defaultValue: true,
+        routes: ['/internacional'],
+        steps: ['DECLARACION'],
+        howToTest: 'Activá «Envío con fines comerciales» en el paso 1.',
+        ready: true,
+      },
+      {
+        id: 'arcaCuit',
+        type: 'select',
+        label: 'Validación del CUIT en ARCA',
+        options: [
+          { value: 'ok', label: 'CUIT habilitado (CFC)' },
+          { value: 'no', label: 'CUIT no habilitado' },
+        ],
+        defaultValue: 'ok',
+        routes: ['/internacional'],
+        steps: ['DECLARACION'],
+        howToTest: 'Activá «Envío con fines comerciales» en el paso 1.',
+        ready: true,
+      },
+    ],
+  },
+  {
+    id: 'zonos-articulos',
+    title: 'Zonos · artículos',
+    controls: [
+      {
+        id: 'zonosArticulos',
+        type: 'select',
+        label: 'Contenido declarado',
+        options: [
+          { value: 'ok', label: 'Contenido permitido para el destino' },
+          { value: 'block', label: 'Contenido no permitido para el destino' },
+        ],
+        defaultValue: 'ok',
+        routes: ['/internacional'],
+        steps: ['DECLARACION'],
+        howToTest: 'Elegí un país y agregá un artículo en el paso 1 (Figma 11695:15714).',
+        ready: true,
+      },
+    ],
+  },
+  {
+    id: 'zonos-id',
+    title: 'Zonos · ID de declaración',
+    controls: [
+      {
+        id: 'zonosConsulta',
+        type: 'select',
+        label: 'Consulta del ID al guardarlo',
+        options: [
+          { value: 'ok', label: 'ID vigente' },
+          { value: 'invalid', label: 'ID incorrecto (16027:77210)' },
+          { value: 'expired', label: 'ID caducado, más de 5 días (16135:38698)' },
+        ],
+        defaultValue: 'ok',
+        routes: ['/internacional/envios/'],
+        steps: ['TRIBUTOS'],
+        howToTest: 'Gestionar › Tributos: ingresá un ID y tocá «Siguiente».',
+        ready: true,
+      },
+      {
+        id: 'zonosAsociacion',
+        type: 'select',
+        label: 'Asociación del N° de seguimiento',
+        options: [
+          { value: 'ok', label: 'ID asociado al seguimiento' },
+          { value: 'invalid', label: 'ID de declaración inválido' },
+          { value: 'expired', label: 'ID de declaración vencido' },
+        ],
+        defaultValue: 'ok',
+        routes: ['/internacional/envios/'],
+        steps: ['PAGO'],
+        howToTest: 'Pagá un envío; si Zonos rechaza el ID, se ve el pago hecho con el ID vencido (16027:76943).',
+        ready: true,
+      },
+    ],
+  },
+  {
+    id: 'pago',
+    title: 'Pago · Mercado Pago',
+    controls: [
+      {
+        id: 'pagoResultado',
+        type: 'select',
+        label: 'Resultado del pago',
+        options: [
+          { value: 'ok', label: 'Pago acreditado' },
+          { value: 'rejected', label: 'Pago rechazado' },
+          { value: 'pending', label: 'Pago pendiente' },
+        ],
+        defaultValue: 'ok',
+        routes: ['/internacional/envios/'],
+        steps: ['PAGO'],
+        howToTest: 'Figma solo define el pago acreditado; rechazo y pendiente no tienen pantalla.',
+        ready: false,
+      },
+    ],
+  },
+  {
+    id: 'factura-e',
+    title: 'Factura E · ARCA',
+    controls: [
+      {
+        id: 'facturaE',
+        type: 'select',
+        label: 'Validación (WSFEXv1 · FEXGetCMP)',
+        options: [
+          { value: 'ok', label: 'Factura válida' },
+          { value: 'e1', label: 'Factura E inexistente' },
+          { value: 'e2', label: 'CUIT emisor distinto al de la cuenta' },
+          { value: 'e3', label: 'Monto distinto al declarado' },
+        ],
+        defaultValue: 'ok',
+        routes: ['/internacional/envios/'],
+        steps: ['FACTURA_E'],
+        howToTest: 'Gestionar un envío con fines comerciales › Factura E › «Finalizar».',
+        ready: true,
+      },
+    ],
+  },
+  {
+    id: 'finalizar',
+    title: 'Confirmación final del envío',
+    controls: [
+      {
+        id: 'finalizar',
+        type: 'select',
+        label: 'Al finalizar Gestionar',
+        options: [
+          { value: 'ok', label: 'Envío confirmado (éxito, 15960:352598)' },
+          { value: 'error', label: 'Hubo un problema (error con Reintentar, 16260:39931)' },
+        ],
+        defaultValue: 'ok',
+        routes: ['/internacional/envios/'],
+        steps: ['PAGO', 'FACTURA_E', 'EXITO'],
+        howToTest:
+          'Sin fines comerciales: «Siguiente» en el pago hecho. Con fines comerciales: «Finalizar» en Factura E. En el error, volvé a «Envío confirmado» y tocá «Reintentar».',
+        ready: true,
+      },
+    ],
+  },
+]
+
+export type SimulationValues = Readonly<Record<string, string | boolean>>
+
+export const DEFAULT_SIMULATION: SimulationValues = Object.fromEntries(
+  SIMULATION_GROUPS.flatMap((group) => group.controls.map((control) => [control.id, control.defaultValue])),
+)
+
+/**
+ * ¿El control tiene efecto en esta pantalla? Ruta con «/» final = prefijo; sin «/» final = exacta.
+ * Si el control declara `steps` y se conoce el paso visible, además tiene que coincidir el paso.
+ */
+export function controlAppliesTo(control: SimulationControl, pathname: string, step: FlowStepId | null = null): boolean {
+  const onRoute = control.routes.some((route) =>
+    route.endsWith('/') && route !== '/' ? pathname.startsWith(route) : pathname === route,
+  )
+  if (!onRoute) return false
+  return control.steps === undefined || step === null || control.steps.includes(step)
+}

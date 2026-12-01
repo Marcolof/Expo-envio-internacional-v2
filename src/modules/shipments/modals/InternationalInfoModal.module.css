@@ -1,0 +1,47 @@
+.title {
+  margin: 0 0 var(--space-6);
+  color: var(--text-primary);
+  font-size: var(--modal-title-size);
+  font-weight: var(--font-weight-semibold);
+  text-align: center;
+}
+
+.body {
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+}
+
+.lead {
+  margin: 0 0 var(--space-4);
+}
+
+.lead:last-of-type {
+  margin-bottom: 0;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li::before {
+  content: '• ';
+}
+
+.link {
+  color: var(--text-link);
+}
+
+.footer {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.footer .action {
+  /* Figma 14469:65168: botón de 255 px centrado. */
+  width: 100%;
+  max-width: 255px;
+}

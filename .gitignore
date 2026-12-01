@@ -1,0 +1,48 @@
+# Dependencias
+node_modules
+
+# Build
+dist
+dist-ssr
+*.local
+
+# Vite
+.vite
+node_modules/.tmp
+
+# TypeScript
+*.tsbuildinfo
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Variables de entorno
+.env
+.env.*
+!.env.example
+
+# Editores / IDE
+.vscode/*
+!.vscode/extensions.json
+.idea
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Vercel
+.vercel
+
+# Solo local (repo público: se sube únicamente el prototipo)
+documentation/
+entrega-devs-2026-11-10/
+html reference/
+Font gilroy/
+.project/
+.claude/
+CLAUDE.md

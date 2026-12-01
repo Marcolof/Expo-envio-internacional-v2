@@ -1,0 +1,580 @@
+/* Gestionar — Figma 15954:38518. */
+
+/* Figma 15954:38305 «Body»: márgenes 24 / 40, 32 entre columnas; izquierda con 24
+ * entre bloques. El Resumen arranca a la altura del stepper (en Figma, con 104 de
+ * margen superior en la columna derecha). */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-areas:
+    'head .'
+    'main aside';
+  column-gap: 32px;
+  row-gap: 24px;
+  align-items: start;
+  padding: 24px 40px;
+}
+
+.head {
+  grid-area: head;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.layout > aside {
+  grid-area: aside;
+}
+
+/* Resumen sticky (pedido 30/11): queda fijo debajo del header al scrollear. */
+@media (min-width: 1024px) {
+  .layout > aside {
+    position: sticky;
+    top: calc(var(--header-height) + var(--space-6));
+  }
+}
+
+@media (max-width: 1023px) {
+  .layout {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      'head'
+      'main'
+      'aside';
+    padding: 24px 16px;
+  }
+}
+
+.main {
+  grid-area: main;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-medium);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--correo-blue);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+/* --- Contenido ------------------------------------------------------------- */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sectionTitle {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+}
+
+.inlineMuted {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-regular);
+}
+
+.text {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+}
+
+.label {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.helper {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.narrow {
+  width: min(360px, 100%);
+}
+
+/* Factura E · «¿Qué factura tenés que cargar?» (Figma 16237:37243): tarjeta con
+ * superficie, borde sutil, radio md, padding spacing-4 y gap spacing-3. */
+.invoiceCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--border-width-thin) solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background-color: var(--surface-raised);
+}
+
+.invoiceCardTitle {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* `.invoiceCard .invoiceList` le gana a `ul[class]` de globals.css (reset sin viñetas). */
+.invoiceCard .invoiceList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-4);
+  list-style: disc;
+  color: var(--text-primary);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+}
+
+.invoiceAmount {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0;
+  padding-top: var(--space-3);
+  border-top: var(--border-width-thin) solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.invoiceAmount strong {
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Acción dentro del aviso (Figma 16027:76943: «Renovar ID declaración ›»). */
+.alertAction {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--text-link);
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* Tutorial «¿Cómo declaro en Zonos?» — Figma 15954:38322: tarjeta blanca, radio 16,
+ * borde #e5e7ec, padding 16 y 16 entre bloques. Títulos SemiBold 14 #191919; cuerpo
+ * Medium 14 #474747 con resaltados en Bold; enlaces SemiBold 14 azul. */
+.howTo {
+  border: var(--border-width-thin) solid var(--border-card);
+  border-radius: 16px;
+  background-color: var(--surface-raised);
+}
+
+.howToHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 16px;
+  border: none;
+  background: none;
+  color: var(--text-primary);
+  font-family: var(--font-family-base);
+  font-size: 14px;
+  font-weight: var(--font-weight-semibold);
+  text-align: left;
+  cursor: pointer;
+}
+
+.chevron {
+  display: inline-flex;
+  color: var(--text-primary);
+  transition: transform var(--transition-base);
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.howToBody {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 0 16px 16px;
+}
+
+.howToBody .text {
+  color: var(--text-body-secondary);
+  font-size: 14px;
+  font-weight: var(--font-weight-medium);
+  line-height: 1.4;
+}
+
+.howToBody .text strong {
+  font-weight: var(--font-weight-bold);
+}
+
+.howToSteps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: how;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: var(--font-weight-medium);
+}
+
+.howToSteps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  counter-increment: how;
+}
+
+.howToSteps li::before {
+  content: counter(how);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  background-color: var(--correo-yellow);
+  font-size: 14px;
+  font-weight: var(--font-weight-semibold);
+}
+
+.subTitle {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: var(--font-weight-semibold);
+}
+
+.storeLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.storeLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border: var(--border-width-thin) solid var(--border-table);
+  border-radius: 8px;
+  background-color: var(--surface-raised);
+  color: var(--correo-blue);
+  font-family: var(--font-family-base);
+  font-size: 14px;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.divider {
+  width: 100%;
+  margin: 0;
+  border: none;
+  border-top: var(--border-width-thin) solid var(--border-table);
+}
+
+/* Tabla «Datos para declarar»: recuadro con radio 8 y borde #d9d9d9. */
+.zonosTableWrap {
+  overflow: hidden;
+  border: var(--border-width-thin) solid var(--border-table);
+  border-radius: 8px;
+}
+
+.zonosTable,
+.itemsTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-xs);
+}
+
+.zonosTable th,
+.zonosTable td {
+  padding: 12px 16px;
+  border: none;
+  text-align: left;
+}
+
+.zonosTable th {
+  border-bottom: var(--border-width-thin) solid var(--border-table);
+  color: var(--text-body-secondary);
+  font-size: 12px;
+  font-weight: var(--font-weight-medium);
+  text-transform: uppercase;
+}
+
+.zonosTable td {
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: var(--font-weight-medium);
+}
+
+.zonosTable td strong {
+  font-weight: var(--font-weight-semibold);
+}
+
+.zonosTable th:nth-child(n + 3),
+.zonosTable td:nth-child(n + 3) {
+  text-align: right;
+}
+
+.zonosButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  align-self: flex-start;
+  padding: 10px 24px;
+  border: var(--border-width-base) solid var(--correo-yellow);
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--correo-blue);
+  font-family: var(--font-family-base);
+  font-size: 16px;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.itemsTable th,
+.itemsTable td {
+  padding: var(--space-2);
+  border: none;
+  background-color: var(--surface-raised);
+  text-align: center;
+}
+
+.itemsTable th small {
+  display: block;
+  font-size: var(--font-size-3xs);
+  font-weight: var(--font-weight-regular);
+}
+
+.productIcon {
+  width: 20px;
+  height: 20px;
+}
+
+.payRow {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 260px);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.payTitle {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-md);
+}
+
+.payMethod {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.totalsCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background-color: var(--surface-raised);
+  font-size: var(--font-size-xs);
+}
+
+.totalsCard p {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.subtotal {
+  padding-top: var(--space-2);
+  border-top: var(--border-width-thin) solid var(--border-default);
+}
+
+.grandTotal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.grandTotal small {
+  font-size: var(--font-size-3xs);
+  font-weight: var(--font-weight-regular);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--space-4);
+}
+
+.actionsEnd {
+  display: flex;
+  gap: var(--space-3);
+}
+
+/* --- Resumen --------------------------------------------------------------- */
+
+.summary {
+  border-radius: var(--radius-lg);
+  background-color: var(--surface-raised);
+}
+
+.summaryTitle {
+  margin: 0;
+  padding: var(--space-4);
+  border-bottom: var(--border-width-thin) solid var(--border-subtle);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.summaryList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4);
+}
+
+.summaryList dt {
+  color: var(--text-secondary);
+  font-size: var(--font-size-3xs);
+}
+
+.summaryList dd {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+/* --- Éxito ----------------------------------------------------------------- */
+
+.success {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  text-align: center;
+}
+
+.successIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  height: 80px;
+  border-radius: var(--radius-full);
+  background-color: var(--green-100);
+  color: var(--green-700);
+}
+
+/* Error al confirmar — Figma 16260:39931 (Background/color-background-error, Icon/color-icon-error). */
+.errorIcon {
+  background-color: var(--red-100);
+  color: var(--red-600);
+}
+
+.successTitle {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+}
+
+.successText {
+  margin: 0;
+  font-size: var(--font-size-xs);
+}
+
+.successCard {
+  width: min(520px, 100%);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  background-color: var(--surface-raised);
+  text-align: left;
+}
+
+.successCard h3 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.successCard dl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.successCard dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--font-size-xs);
+}
+
+.successCard dd {
+  margin: 0;
+}
+
+.successTotal {
+  padding-top: var(--space-3);
+  border-top: var(--border-width-thin) solid var(--border-subtle);
+  font-size: var(--font-size-sm) !important;
+  font-weight: var(--font-weight-semibold);
+}
+
+.successActions {
+  display: flex;
+  gap: var(--space-4);
+}
+
+/* Éxito — Figma 15960:352603: «Body» con 24 / 40 y 24 entre bloques. */
+.successPage.successPage {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 24px 40px;
+}
+
+@media (max-width: 767px) {
+  .successPage.successPage {
+    padding: 24px 16px;
+  }
+}

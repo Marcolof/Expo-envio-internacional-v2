@@ -1,0 +1,401 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { FEATURE_FLAG_LABELS } from '@/core/featureFlags/featureFlags'
+import type { FeatureFlag } from '@/core/featureFlags/featureFlags'
+import { useActiveUser } from '@/core/session/activeUser'
+// Diagrama de flujo: carpeta descartable (ver `devtools/flow-diagram/flowData.ts`).
+// Si se borra `src/devtools/`, sacar este import y el bloque «Herramientas».
+import { FlowDiagramOverlay } from '@/devtools/flow-diagram/FlowDiagramOverlay'
+import { cn } from '@/shared/lib/cn'
+import { createDemoShipment } from '@/modules/shipments/store/internationalShipments'
+import {
+  ALTA_STEPS,
+  DEMO_COMMERCIAL_PARAM,
+  DEMO_STEP_PARAM,
+  FLOW_STEPS,
+  setAutofill,
+  setFlowCommercial,
+  useFlowOptions,
+  useFlowStep,
+} from './flow/flowProgress'
+import type { FlowStepId } from './flow/flowProgress'
+import { SIMULATION_GROUPS, controlAppliesTo, useSimulation } from './simulation'
+import type { SimulationControl, SimulationGroup } from './simulation'
+import { DEFAULT_SIMULATION } from './simulation/simulation.config'
+import styles from './SimulationPanel.module.css'
+
+/** Reglas del prototipo que se prenden y apagan con feature flags. */
+const RULE_FLAGS: readonly FeatureFlag[] = ['HARMONIZED_CODE_REQUIRED', 'CUSTOMS_REPRESENTATION', 'PICKUP_ORIGIN']
+
+/** Tiempo de gracia al sacar el mouse, para poder cruzar el hueco entre el botón y el panel. */
+const CLOSE_DELAY_MS = 350
+
+function ChevronIcon({ open }: { readonly open: boolean }) {
+  return (
+    <svg
+      className={cn(styles.chevron, open && styles.chevronOpen)}
+      width="18"
+      height="18"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 10l5-5 5 5" />
+    </svg>
+  )
+}
+
+function PinIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6z" />
+    </svg>
+  )
+}
+
+function FlowIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="2" y="3" width="8" height="6" rx="2" stroke="currentColor" strokeWidth="1.6" />
+      <rect x="14" y="15" width="8" height="6" rx="2" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M6 9v3a3 3 0 0 0 3 3h9M14 12l3-3-3-3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function ControlRow({ control }: { readonly control: SimulationControl }) {
+  const { values, setValue } = useSimulation()
+  const value = values[control.id]
+  const changed = value !== DEFAULT_SIMULATION[control.id]
+  const inputId = `sim-${control.id}`
+
+  return (
+    <div className={cn(styles.control, changed && styles.controlChanged, !control.ready && styles.controlPending)}>
+      {control.type === 'toggle' ? (
+        <label className={styles.toggle} htmlFor={inputId}>
+          <input
+            id={inputId}
+            type="checkbox"
+            checked={value === true}
+            disabled={!control.ready}
+            onChange={(event) => setValue(control.id, event.currentTarget.checked)}
+          />
+          <span>{control.label}</span>
+        </label>
+      ) : (
+        <>
+          <label className={styles.label} htmlFor={inputId}>
+            {control.label}
+          </label>
+          <select
+            id={inputId}
+            className={styles.select}
+            value={String(value)}
+            disabled={!control.ready}
+            onChange={(event) => setValue(control.id, event.currentTarget.value)}
+          >
+            {control.options?.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
+      <p className={styles.hint}>
+        {control.ready ? (
+          <>
+            <strong>Para probar:</strong> {control.howToTest}
+          </>
+        ) : (
+          'La pantalla que lo usa todavía no está en el prototipo.'
+        )}
+      </p>
+    </div>
+  )
+}
+
+function GroupBlock({ group }: { readonly group: SimulationGroup }) {
+  return (
+    <section className={styles.group}>
+      <h3 className={styles.groupTitle}>{group.title}</h3>
+      {group.controls.map((control) => (
+        <ControlRow key={control.id} control={control} />
+      ))}
+    </section>
+  )
+}
+
+/**
+ * Stepper del flujo: cada paso es clickeable y abre esa pantalla con los datos
+ * necesarios para seguir ya cargados. «Con fines comerciales» suma Factura E (D-11).
+ */
+function FlowStepper() {
+  const navigate = useNavigate()
+  const current = useFlowStep()
+  const { commercial, autofill } = useFlowOptions()
+  const setCommercial = setFlowCommercial
+  const steps = FLOW_STEPS.filter((step) => commercial || step.commercialOnly !== true)
+  const currentIndex = steps.findIndex((step) => step.id === current)
+
+  const jump = (id: FlowStepId) => {
+    if (ALTA_STEPS.includes(id)) {
+      navigate(`/internacional?${DEMO_STEP_PARAM}=${id}&${DEMO_COMMERCIAL_PARAM}=${commercial ? '1' : '0'}`)
+      return
+    }
+    if (id === 'MIS_ENVIOS') {
+      navigate('/internacional/envios')
+      return
+    }
+    const shipmentId = createDemoShipment(id as 'TRIBUTOS' | 'PAGO' | 'FACTURA_E' | 'EXITO', commercial)
+    navigate(`/internacional/envios/${shipmentId}/gestionar?${DEMO_STEP_PARAM}=${id}`)
+  }
+
+  return (
+    <section className={styles.flow} aria-label="Recorrer el flujo">
+      <div className={styles.flowHeader}>
+        <h3 className={styles.flowTitle}>Recorrer el flujo</h3>
+        <div className={styles.segmented} role="radiogroup" aria-label="Tipo de envío">
+          {[
+            { value: false, label: 'Sin fines comerciales' },
+            { value: true, label: 'Con fines comerciales' },
+          ].map((option) => (
+            <button
+              key={option.label}
+              type="button"
+              role="radio"
+              aria-checked={commercial === option.value}
+              className={cn(styles.segment, commercial === option.value && styles.segmentActive)}
+              onClick={() => setCommercial(option.value)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <ol className={styles.flowSteps}>
+        {steps.map((step, index) => (
+          <li key={step.id}>
+            <button
+              type="button"
+              className={cn(
+                styles.flowStep,
+                index < currentIndex && styles.flowStepDone,
+                index === currentIndex && styles.flowStepCurrent,
+              )}
+              aria-current={index === currentIndex ? 'step' : undefined}
+              title={`Ir a ${step.label} con los datos cargados`}
+              onClick={() => jump(step.id)}
+            >
+              <span className={styles.flowDot}>{index + 1}</span>
+              <span className={styles.flowLabel}>{step.label}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      <label className={styles.autofill}>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={autofill}
+          className={cn(styles.autofillTrack, autofill && styles.autofillTrackOn)}
+          onClick={() => setAutofill(!autofill)}
+        >
+          <span className={styles.autofillThumb} />
+        </button>
+        <span>
+          <strong>Completar con datos de ejemplo</strong>
+          <span className={styles.autofillHint}>
+            Al prenderlo completa los campos de esta pantalla. Los saltos del stepper también los completan.
+          </span>
+        </span>
+      </label>
+      <p className={styles.hint}>
+        {autofill
+          ? 'Tocá un paso: se abre esa pantalla con los datos necesarios para avanzar.'
+          : 'Tocá un paso: se abre esa pantalla con los campos vacíos.'}
+      </p>
+    </section>
+  )
+}
+
+/**
+ * Panel de la maqueta — esquina inferior izquierda (espejado del `ChatBubble`).
+ *
+ * NO forma parte del producto. Se abre hacia arriba (drop-up) al pasar el mouse
+ * por el botón y se cierra al salir; un clic en el botón lo deja fijo. Muestra
+ * primero las simulaciones que tienen efecto en la pantalla actual.
+ */
+export function SimulationPanel() {
+  const { pathname } = useLocation()
+  const step = useFlowStep()
+  const { changedCount, reset } = useSimulation()
+  const { featureFlags, setFeatureFlag } = useActiveUser()
+  const [hoverOpen, setHoverOpen] = useState(false)
+  const [pinned, setPinned] = useState(false)
+  const [diagramOpen, setDiagramOpen] = useState(false)
+  const closeTimer = useRef<number | null>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  const open = pinned || hoverOpen
+
+  const cancelClose = useCallback(() => {
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current)
+      closeTimer.current = null
+    }
+  }, [])
+
+  const handleEnter = () => {
+    cancelClose()
+    setHoverOpen(true)
+  }
+
+  const handleLeave = () => {
+    cancelClose()
+    closeTimer.current = window.setTimeout(() => setHoverOpen(false), CLOSE_DELAY_MS)
+  }
+
+  useEffect(() => cancelClose, [cancelClose])
+
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setPinned(false)
+        setHoverOpen(false)
+      }
+    }
+    // Tocar afuera lo baja, aunque esté fijado con el pin.
+    const onPointerDown = (event: PointerEvent) => {
+      if (rootRef.current !== null && !rootRef.current.contains(event.target as Node)) {
+        cancelClose()
+        setPinned(false)
+        setHoverOpen(false)
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('pointerdown', onPointerDown)
+    }
+  }, [open, cancelClose])
+
+  // Por pantalla: varias pantallas de Gestionar comparten ruta, así que también cuenta el paso visible.
+  const here = SIMULATION_GROUPS.filter((group) => group.controls.some((c) => controlAppliesTo(c, pathname, step)))
+  const elsewhere = SIMULATION_GROUPS.filter((group) => !here.includes(group))
+
+  return (
+    <div
+      ref={rootRef}
+      className={styles.root}
+      onMouseEnter={handleEnter}
+      onMouseLeave={handleLeave}
+      onFocus={handleEnter}
+      onBlur={(event) => {
+        if (!pinned && !rootRef.current?.contains(event.relatedTarget as Node | null)) handleLeave()
+      }}
+    >
+      {open && (
+        <div className={styles.panel} role="dialog" aria-label="Panel de la maqueta">
+          <header className={styles.header}>
+            <div className={styles.headerText}>
+              <h2 className={styles.title}>Panel de la maqueta</h2>
+              <p className={styles.subtitle}>Simulá respuestas de servicios para recorrer cada rama del flujo.</p>
+            </div>
+            <button
+              type="button"
+              className={cn(styles.iconButton, pinned && styles.iconButtonActive)}
+              aria-pressed={pinned}
+              aria-label={pinned ? 'Soltar el panel' : 'Dejar el panel fijo'}
+              title={pinned ? 'Soltar el panel' : 'Dejar el panel fijo'}
+              onClick={() => setPinned((current) => !current)}
+            >
+              <PinIcon />
+            </button>
+          </header>
+
+          {changedCount > 0 && (
+            <div className={styles.changedBar}>
+              <span>
+                {changedCount === 1 ? '1 simulación cambiada' : `${changedCount} simulaciones cambiadas`}
+              </span>
+              <button type="button" className={styles.linkButton} onClick={reset}>
+                Restablecer
+              </button>
+            </div>
+          )}
+
+          <div className={styles.body}>
+            <FlowStepper />
+
+            <p className={styles.sectionLabel}>En esta pantalla</p>
+            {here.length > 0 ? (
+              here.map((group) => <GroupBlock key={group.id} group={group} />)
+            ) : (
+              <p className={styles.empty}>No hay simulaciones para esta pantalla.</p>
+            )}
+
+            {elsewhere.length > 0 && (
+              <details className={styles.details}>
+                <summary className={styles.summary}>Otras pantallas ({elsewhere.length})</summary>
+                {elsewhere.map((group) => (
+                  <GroupBlock key={group.id} group={group} />
+                ))}
+              </details>
+            )}
+
+            <details className={styles.details}>
+              <summary className={styles.summary}>Reglas del prototipo</summary>
+              <section className={styles.group}>
+                {RULE_FLAGS.map((flag) => (
+                  <div key={flag} className={styles.control}>
+                    <label className={styles.toggle} htmlFor={`flag-${flag}`}>
+                      <input
+                        id={`flag-${flag}`}
+                        type="checkbox"
+                        checked={featureFlags[flag]}
+                        onChange={(event) => setFeatureFlag(flag, event.currentTarget.checked)}
+                      />
+                      <span>{FEATURE_FLAG_LABELS[flag]}</span>
+                    </label>
+                  </div>
+                ))}
+              </section>
+            </details>
+          </div>
+
+          <footer className={styles.footer}>
+            <button type="button" className={styles.toolButton} onClick={() => setDiagramOpen(true)}>
+              <FlowIcon />
+              Ver flujo de navegación
+            </button>
+          </footer>
+        </div>
+      )}
+
+      <button
+        type="button"
+        className={cn(styles.trigger, pinned && styles.triggerPinned)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label="Panel de la maqueta"
+        onClick={() => {
+          // El hover ya lo abre; el clic lo fija o lo suelta.
+          setPinned((current) => !current)
+          setHoverOpen(false)
+        }}
+      >
+        <ChevronIcon open={open} />
+        {changedCount > 0 && <span className={styles.badge}>{changedCount}</span>}
+      </button>
+
+      {diagramOpen && <FlowDiagramOverlay onClose={() => setDiagramOpen(false)} />}
+    </div>
+  )
+}

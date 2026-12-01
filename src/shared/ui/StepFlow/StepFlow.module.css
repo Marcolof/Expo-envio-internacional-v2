@@ -1,0 +1,104 @@
+/* Stepper de envíos — medidas de Figma 5611:10629 / 5611:10631 / 15947:35918. */
+
+/* Contenedor «Stepper gestionar»: 16 / 32 / 40 / 32. Los 40 de abajo alojan el
+ * texto (8 de separación + 24 de alto + 8 de aire). */
+.flow {
+  width: 100%;
+  padding: 16px 32px 40px;
+}
+
+.flowBare {
+  padding: 0 0 32px;
+}
+
+/* «stepper container»: fila de 24 px, todo centrado en vertical. */
+.row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 24px;
+}
+
+/* --- «step envio» ----------------------------------------------------------- */
+
+.node {
+  position: relative;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+}
+
+.marker {
+  position: relative;
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+
+/* incompleto: aro de 18 px, borde interno 2 px, #8a8a8a */
+.ringPending {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--step-color-pending);
+  border-radius: var(--radius-full);
+}
+
+/* en curso: aro de 24 px (borde 2 px) + disco interno de 16 px, #ffce00 */
+.ringCurrent {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border: 2px solid var(--step-color-current);
+  border-radius: var(--radius-full);
+}
+
+.dotCurrent {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-full);
+  background-color: var(--step-color-current);
+}
+
+/* completado: disco de 18 px, #152663 */
+.dotDone {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-full);
+  background-color: var(--step-color-done);
+}
+
+/* Texto: 8 px debajo de la caja de 24, centrado bajo el círculo (puede ser más ancho que 24). */
+.label {
+  position: absolute;
+  top: 32px;
+  left: 50%;
+  color: var(--step-label-color);
+  font-family: var(--font-family-base);
+  font-size: 14px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 24px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* --- «node conector» -------------------------------------------------------- */
+
+.connector {
+  flex: 1 1 auto;
+  height: 2px;
+  background-color: var(--step-color-pending);
+}
+
+.connectorActive {
+  background-color: var(--step-color-done);
+}

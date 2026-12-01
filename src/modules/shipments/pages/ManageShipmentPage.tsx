@@ -1,0 +1,848 @@
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { cn } from '@/shared/lib/cn'
+import { PageContainer } from '@/shared/layout/PageContainer'
+import { Alert } from '@/shared/ui/Alert'
+import { Button } from '@/shared/ui/Button'
+import { Input } from '@/shared/ui/Input'
+import { Modal } from '@/shared/ui/Modal'
+import { StepFlow } from '@/shared/ui/StepFlow'
+import { useToast } from '@/shared/ui/Toast'
+// Simulación de la maqueta (Zonos, ARCA). No forma parte del producto.
+import { useSimulated } from '@/demo/simulation'
+import { DEMO_STEP_PARAM, getFlowOptions, setFlowStep, useFlowOptions } from '@/demo/flow/flowProgress'
+import internacionalIcon from '@/assets/icons/internacional.svg'
+import { MercadoPagoCheckout, SecurityCheckModal } from '../components/manage/PaymentSimulation'
+import {
+  REQUOTE_INCREASE_ARS,
+  shipmentCost,
+  shipmentDetails,
+  updateInternationalShipment,
+  useInternationalShipments,
+} from '../store/internationalShipments'
+import type { InternationalShipmentRow } from '../store/internationalShipments'
+import { formatCurrency, formatUsd, formatWeightKg } from '@/shared/lib/formatCurrency'
+import styles from './ManageShipmentPage.module.css'
+
+/**
+ * Gestionar — Figma 15954:38518. Stepper «Stepper gestionar» (D-02):
+ * Tributos · Pago · Factura E. El rótulo no es un paso (D-03).
+ *
+ * D-11 (G-17): sin fines comerciales el stepper muestra solo Tributos y Pago.
+ */
+
+type View = 'TRIBUTOS' | 'PAGO' | 'PAGADO' | 'FACTURA' | 'EXITO' | 'ERROR'
+type ZonosError = 'invalid' | 'expired' | null
+/** Variante del aviso verde del paso Pago ya pagado. */
+type PaidBanner = 'ok' | 'id-expired' | 'kept'
+
+/** Montos, artículos y paquete salen del detalle de cada envío (`shipmentDetails`). */
+function money(amount: number) {
+  return formatCurrency(amount, 'ARS')
+}
+
+interface InvoiceError {
+  readonly title: string
+  readonly text: string
+}
+
+/** N° de factura E: punto de venta (4 o 5 dígitos) y número (8 dígitos). Ej.: 0001-00012345. */
+const INVOICE_FORMAT = /^\d{4,5}-\d{8}$/
+
+/**
+ * Errores de la factura E (Figma 16237:37281, 16237:37551, 16237:37819; regla FV-12:
+ * Error Box al final del formulario). Códigos del HTML de la PM v2: e1 ARCA-FEX-001
+ * (inexistente), e2 ARCA-FEX-002 (CUIT distinto), e3 monto distinto.
+ */
+function invoiceErrorFor(code: string, invoice: string, declared: string): InvoiceError | null {
+  switch (code) {
+    case 'format':
+      return {
+        title: 'Revisá el N° de factura E',
+        text: 'El formato no es válido. Ingresá el punto de venta y el número, por ejemplo: 0001-00012345.',
+      }
+    case 'e1':
+      return {
+        title: 'No pudimos validar la factura E',
+        text: `ARCA no encuentra la factura E ${invoice}. Revisá el número o emitila en ARCA.`,
+      }
+    case 'e2':
+      return {
+        title: 'No pudimos validar la factura E',
+        text: `La factura E ${invoice} fue emitida por otro CUIT. Tiene que estar emitida por el CUIT de tu cuenta.`,
+      }
+    case 'e3':
+      return {
+        title: 'No pudimos validar la factura E',
+        text: `El monto de la factura E ${invoice} no coincide con el valor declarado de los productos (${declared}).`,
+      }
+    default:
+      return null
+  }
+}
+
+function newTracking() {
+  return `RR${String(Math.floor(100000000 + Math.random() * 899999999))}AR`
+}
+
+function inThirtyDays() {
+  const date = new Date()
+  date.setDate(date.getDate() + 30)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`
+}
+
+/** «dd/mm/aaaa» + n días (plazo de 5 días del prepago de Zonos, D-08). */
+function addDays(date: string, days: number) {
+  const [d = 1, m = 1, y = 2026] = date.split('/').map(Number)
+  const result = new Date(y, m - 1, d + days)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(result.getDate())}/${pad(result.getMonth() + 1)}/${result.getFullYear()}`
+}
+
+/**
+ * Vista inicial según el estado de la fila (spec Gestionar §5.1). Casos de Figma
+ * «Gestionar EDGE CASES» (16291:50912): PENDIENTE_PAGO = destino sin Zonos, arranca en Pago;
+ * COTIZACION_VENCIDA arranca en Tributos con el precio recotizado.
+ */
+function initialView(row: InternationalShipmentRow): View {
+  switch (row.status) {
+    case 'PENDIENTE_ZONOS':
+    case 'COTIZACION_VENCIDA':
+    case 'CADUCADO':
+      return 'TRIBUTOS'
+    case 'PENDIENTE_FE':
+      return 'FACTURA'
+    case 'LISTO':
+      return 'EXITO'
+    default:
+      return 'PAGO'
+  }
+}
+
+/* Íconos de «Enlaces Zonos» (Figma 15954:38322): smartphone, brand logo y globe. */
+function SmartphoneIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+      <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
+      <path d="M11 18h2" />
+    </svg>
+  )
+}
+
+function GoogleIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z" />
+      <path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z" />
+      <path fill="#FBBC05" d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2L6.4 14z" />
+      <path fill="#EA4335" d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10c.8-2.3 3-4 5.6-4z" />
+    </svg>
+  )
+}
+
+function GlobeIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <circle cx="12" cy="12" r="9.5" />
+      <path d="M2.5 12h19M12 2.5c2.6 2.6 3.9 5.8 3.9 9.5s-1.3 6.9-3.9 9.5c-2.6-2.6-3.9-5.8-3.9-9.5S9.4 5.1 12 2.5z" />
+    </svg>
+  )
+}
+
+function ArrowUpRightIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M7 17L17 7M8 7h9v9" />
+    </svg>
+  )
+}
+
+const STORE_LINKS = [
+  { label: 'App Store', icon: <SmartphoneIcon /> },
+  { label: 'Google Play', icon: <GoogleIcon /> },
+  { label: 'Versión web', icon: <GlobeIcon /> },
+]
+
+function SummaryPanel({ row }: { readonly row: InternationalShipmentRow }) {
+  // Cada fila conserva sus datos: lo que se ve acá es lo de ese envío.
+  const d = shipmentDetails(row)
+  const units = d.articles.reduce((sum, a) => sum + a.quantity, 0)
+  const value = d.articles.reduce((sum, a) => sum + a.quantity * a.unitPriceUsd, 0)
+  const items: readonly [string, string][] = [
+    ['Categoría de envío', row.category],
+    ['Servicio postal', d.service],
+    ['Sucursal de imposición', row.originBranch],
+    ['Remitente', d.sender],
+    ['Destinatario', row.recipient],
+    ['Destino', row.destination],
+    ['Artículos', `${units} unidades · ${formatUsd(value)}`],
+    ['Paquete', `${d.measures} · ${formatWeightKg(d.weightKg)}`],
+    ['Representación ante Aduana', d.customsRepresentation ? 'Sí · sin costo' : `No · ${money(shipmentCost(row).representationCost)}`],
+  ]
+  return (
+    <aside className={styles.summary} aria-label="Resumen">
+      <h2 className={styles.summaryTitle}>Resumen</h2>
+      <dl className={styles.summaryList}>
+        {items.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </aside>
+  )
+}
+
+export function ManageShipmentPage() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const row = useInternationalShipments().find((item) => item.id === id)
+
+  if (row === undefined) {
+    return (
+      <PageContainer>
+        <Alert tone="warning">No encontramos el envío.</Alert>
+        <Button variant="secondary" onClick={() => navigate('/internacional/envios')}>
+          Volver a Mis envíos
+        </Button>
+      </PageContainer>
+    )
+  }
+
+  return <ManageShipment key={row.id} row={row} />
+}
+
+function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
+  const navigate = useNavigate()
+  const { showToast } = useToast()
+  const zonosCheck = useSimulated<string>('zonosConsulta')
+  const zonosLink = useSimulated<string>('zonosAsociacion')
+  const invoiceCheck = useSimulated<string>('facturaE')
+  const finishCheck = useSimulated<string>('finalizar')
+
+  const [searchParams] = useSearchParams()
+  /** Salto desde el panel de la maqueta: los campos del paso vienen completos. */
+  const isDemo = searchParams.has(DEMO_STEP_PARAM) && getFlowOptions().autofill
+  const [view, setView] = useState<View>(() => initialView(row))
+  const [zonosId, setZonosId] = useState(
+    row.status === 'CADUCADO' ? (row.zonosId ?? '') : isDemo ? 'ZN7K2P9Q4R1XA' : '',
+  )
+  const [zonosError, setZonosError] = useState<ZonosError>(row.status === 'CADUCADO' ? 'expired' : null)
+  const [howToOpen, setHowToOpen] = useState(true)
+  const [payPhase, setPayPhase] = useState<'security' | 'mp' | null>(null)
+  const [paidBanner, setPaidBanner] = useState<PaidBanner>('ok')
+  const [invoice, setInvoice] = useState(isDemo ? '0001-00012345' : '')
+
+  /** Switch del panel: completa el ID de declaración y la factura E de ejemplo. */
+  const { fillRequest } = useFlowOptions()
+  const lastFill = useRef(fillRequest)
+  useEffect(() => {
+    if (fillRequest === lastFill.current) return
+    lastFill.current = fillRequest
+    setZonosId('ZN7K2P9Q4R1XA')
+    setZonosError(null)
+    setInvoice('0001-00012345')
+    setInvoiceError(null)
+  }, [fillRequest])
+  const [invoiceError, setInvoiceError] = useState<InvoiceError | null>(null)
+  const [labelModalOpen, setLabelModalOpen] = useState(false)
+
+  /** Destino sin Zonos (OPEN-GE-01, decisión propuesta Figma 16297:37924): no hay paso Tributos. */
+  const noZonos = row.noZonos === true
+  /** Entró desde «Prepagado en Zonos»: el paso Pago avisa el plazo del prepago (Figma 16297:37616). */
+  const [enteredPrepaid] = useState(row.status === 'PREPAGADO_ZONOS')
+  /** Cotización vencida (Figma 16297:38188): precio anterior, para el aviso. */
+  const [requotedFrom] = useState<number | null>(() =>
+    row.status === 'COTIZACION_VENCIDA' ? shipmentCost(row).total : null,
+  )
+  useEffect(() => {
+    // Al entrar se recotiza: el envío vuelve a «Pendiente de declaración en Zonos» con el precio nuevo.
+    if (row.status === 'COTIZACION_VENCIDA') {
+      updateInternationalShipment(row.id, { status: 'PENDIENTE_ZONOS', quoteIncreaseArs: REQUOTE_INCREASE_ARS })
+    }
+  }, [row.id, row.status])
+
+  // D-11: sin fines comerciales, Gestionar tiene 2 pasos (Tributos y Pago).
+  // Sin Zonos: Pago (· Factura E con fines comerciales); sin fines y sin Zonos no hay stepper.
+  const steps = noZonos
+    ? row.commercial
+      ? ['Pago', 'Factura E']
+      : []
+    : row.commercial
+      ? ['Tributos', 'Pago', 'Factura E']
+      : ['Tributos', 'Pago']
+  const details = shipmentDetails(row)
+  // D-12: el costo se calcula (servicio por tramo de peso + ARCA + representación).
+  const cost = shipmentCost(row)
+  const POSTAL_PRICE = money(cost.postalPrice)
+  const ARCA_TAX = cost.arcaTax === null ? 'Exento' : money(cost.arcaTax)
+  const TOTAL = money(cost.total)
+  const MP_TOTAL = `$ ${cost.total.toLocaleString('es-AR')}`
+  /** Lo que se factura en la factura E: el valor declarado de los productos (Figma 16237:36997). */
+  const DECLARED_USD = formatUsd(details.articles.reduce((sum, a) => sum + a.quantity * a.unitPriceUsd, 0))
+  // PAQ-04: el peso volumétrico solo se informa en los servicios que lo usan (EMS Paquetería).
+  const VOLUMETRIC = cost.usesVolumetric && cost.volumetricKg !== null ? formatWeightKg(cost.volumetricKg) : '-'
+  const zonosItems = details.articles.map((a) => ({
+    name: a.name,
+    code: a.code,
+    qty: `${a.quantity} u.`,
+    value: formatUsd(a.unitPriceUsd),
+  }))
+
+  useEffect(() => {
+    setFlowStep(
+      view === 'TRIBUTOS' ? 'TRIBUTOS' : view === 'FACTURA' ? 'FACTURA_E' : view === 'EXITO' || view === 'ERROR' ? 'EXITO' : 'PAGO',
+    )
+  }, [view])
+  const currentStep = noZonos
+    ? view === 'FACTURA'
+      ? 1
+      : 0
+    : view === 'TRIBUTOS'
+      ? 0
+      : view === 'FACTURA'
+        ? 2
+        : 1
+
+  const finish = () => {
+    // Panel de la maqueta: el servicio que confirma el envío puede fallar (Figma 16260:39931).
+    // El envío no cambia de estado; «Reintentar» vuelve a llamar a esta función.
+    if (finishCheck === 'error') {
+      setView('ERROR')
+      return
+    }
+    updateInternationalShipment(row.id, { status: 'LISTO', readyUntil: inThirtyDays() })
+    setView('EXITO')
+  }
+
+  /* --- Tributos ----------------------------------------------------------- */
+  const handleTributosNext = () => {
+    if (zonosCheck === 'invalid') return setZonosError('invalid')
+    if (zonosCheck === 'expired') return setZonosError('expired')
+    setZonosError(null)
+    updateInternationalShipment(row.id, { zonosId: zonosId.trim() })
+    if (row.paid) {
+      // D-09: el envío ya estaba pagado; con un ID vigente no se vuelve a pagar.
+      // Con fines comerciales sigue faltando la factura E (se carga después del pago, OPEN-GE-05).
+      if (row.commercial) updateInternationalShipment(row.id, { status: 'PENDIENTE_FE' })
+      setPaidBanner('kept')
+      setView('PAGADO')
+      return
+    }
+    updateInternationalShipment(row.id, { status: 'PREPAGADO_ZONOS' })
+    setView('PAGO')
+  }
+
+  /* --- Pago --------------------------------------------------------------- */
+  const handlePaid = () => {
+    setPayPhase(null)
+    const tracking = row.tracking ?? newTracking()
+    // Sin Zonos no hay declaración que asociar: el pago siempre sigue por el camino normal.
+    if (noZonos || zonosLink === 'ok') {
+      updateInternationalShipment(row.id, {
+        paid: true,
+        tracking,
+        // Sin fines comerciales ya queda listo; con fines comerciales falta la factura E.
+        ...(row.commercial ? { status: 'PENDIENTE_FE' as const } : { status: 'LISTO' as const, readyUntil: inThirtyDays() }),
+      })
+      setPaidBanner('ok')
+    } else {
+      // Figma 16027:76943: el pago queda hecho y el ID de declaración quedó vencido.
+      updateInternationalShipment(row.id, { paid: true, tracking, status: 'CADUCADO' })
+      setPaidBanner('id-expired')
+    }
+    setView('PAGADO')
+  }
+
+  const handlePaidNext = () => {
+    if (paidBanner === 'id-expired') {
+      setZonosId('')
+      setZonosError(null)
+      setView('TRIBUTOS')
+      return
+    }
+    // Caducado con fines comerciales: después del pago conservado sigue la factura E (Figma 16297:38599).
+    if (row.commercial && (paidBanner === 'ok' || paidBanner === 'kept')) return setView('FACTURA')
+    finish()
+  }
+
+  /* --- Factura E ---------------------------------------------------------- */
+  const handleInvoiceFinish = () => {
+    const number = invoice.trim()
+    // FV-12: primero el formato; recién con un formato válido se consulta ARCA.
+    if (!INVOICE_FORMAT.test(number)) return setInvoiceError(invoiceErrorFor('format', number, DECLARED_USD))
+    if (invoiceCheck !== 'ok') return setInvoiceError(invoiceErrorFor(invoiceCheck, number, DECLARED_USD))
+    setInvoiceError(null)
+    updateInternationalShipment(row.id, { invoiceE: number })
+    finish()
+  }
+
+  const createLabel = () => {
+    window.open(`/rotulo/${row.id}`, '_blank', 'noopener')
+    setLabelModalOpen(true)
+  }
+
+  const goToList = () => navigate('/internacional/envios')
+
+  /* --- Error al confirmar (Figma 16260:39931) ------------------------------ */
+  if (view === 'ERROR') {
+    return (
+      <PageContainer width="full" className={styles.successPage}>
+        <h1 className={styles.title}>Gestionar</h1>
+        <div className={styles.success} role="alert">
+          <span className={cn(styles.successIcon, styles.errorIcon)} aria-hidden="true">
+            <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+              <circle cx="20" cy="20" r="16" stroke="currentColor" strokeWidth="3" />
+              <path d="M20 12v10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+              <circle cx="20" cy="27.5" r="1.8" fill="currentColor" />
+            </svg>
+          </span>
+          <h2 className={styles.successTitle}>No pudimos confirmar tu envío</h2>
+          <p className={styles.successText}>
+            Hubo un problema al registrar tu envío. El pago ya está acreditado y no se vuelve a cobrar. Reintentá en unos
+            minutos.
+          </p>
+          <div className={styles.successActions}>
+            <Button variant="secondary" onClick={goToList}>
+              Volver a Mis envíos
+            </Button>
+            <Button variant="primary" onClick={finish}>
+              Reintentar
+            </Button>
+          </div>
+        </div>
+      </PageContainer>
+    )
+  }
+
+  /* --- Éxito -------------------------------------------------------------- */
+  if (view === 'EXITO') {
+    return (
+      <PageContainer width="full" className={styles.successPage}>
+        <h1 className={styles.title}>Gestionar</h1>
+        <div className={styles.success}>
+          <span className={styles.successIcon} aria-hidden="true">
+            <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+              <circle cx="20" cy="20" r="16" stroke="currentColor" strokeWidth="3" />
+              <path d="M13 20.5l5 5 9-10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </span>
+          <h2 className={styles.successTitle}>Tu envío está listo para llevar a la sucursal</h2>
+          <p className={styles.successText}>
+            Imprimí el rótulo, pegalo en el paquete y llevalo a la sucursal dentro de los 30 días posteriores al pago.
+          </p>
+          <div className={styles.successCard}>
+            <h3>Resumen del envío</h3>
+            <dl>
+              <div>
+                <dt>Origen</dt>
+                <dd>{row.originBranch}</dd>
+              </div>
+              <div>
+                <dt>Destino</dt>
+                <dd>{row.destination}</dd>
+              </div>
+              <div>
+                <dt>N° de seguimiento</dt>
+                <dd>{row.tracking ?? '-'}</dd>
+              </div>
+              <div className={styles.successTotal}>
+                <dt>Total pagado</dt>
+                <dd>{TOTAL}</dd>
+              </div>
+            </dl>
+          </div>
+          <div className={styles.successActions}>
+            <Button variant="secondary" onClick={createLabel}>
+              Crear rótulo
+            </Button>
+            <Button variant="primary" onClick={goToList}>
+              Volver a Mis envíos
+            </Button>
+          </div>
+        </div>
+        <LabelModal isOpen={labelModalOpen} onClose={() => setLabelModalOpen(false)} />
+      </PageContainer>
+    )
+  }
+
+  return (
+    <PageContainer width="full">
+      <div className={styles.layout}>
+        <div className={styles.head}>
+          <h1 className={styles.title}>Gestionar</h1>
+          <button type="button" className={styles.back} onClick={goToList}>
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M16 10H4M9 4.5L3.5 10 9 15.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Volver a mis envíos
+          </button>
+
+        </div>
+
+        <div className={styles.main}>
+          {/* «Stepper gestionar» (Figma 15947:35918): 834 de ancho, 80 de alto, a la altura del Resumen. */}
+          {steps.length > 0 && <StepFlow steps={steps} current={currentStep} label="Pasos de Gestionar" />}
+
+          {view === 'TRIBUTOS' && (
+            <section className={styles.section}>
+              {/* Cotización vencida (decisión propuesta, Figma 16297:38188). Texto a validar. */}
+              {requotedFrom !== null && (
+                <Alert tone="warning" title="Actualizamos el precio de tu envío">
+                  La cotización anterior venció. El nuevo precio es {TOTAL} (antes {money(requotedFrom)}) y lo vas a pagar
+                  en el paso Pago.
+                </Alert>
+              )}
+              <h2 className={styles.sectionTitle}>Tributos internacionales</h2>
+              <p className={styles.text}>
+                Los derechos e impuestos del país de destino se declaran y se prepagan en Zonos, y Zonos los cobra recién
+                cuando pagues el envío. El destinatario recibe sin pagar nada más.
+              </p>
+              <p className={styles.label}>¿Ya prepagaste en Zonos? Ingresá el ID de declaración</p>
+              <div className={styles.narrow}>
+                <Input
+                  id="zonos-id"
+                  label="ID de declaración"
+                  placeholder="ID de declaración"
+                  value={zonosId}
+                  invalid={zonosError !== null}
+                  onChange={(event) => {
+                    setZonosId(event.currentTarget.value.toUpperCase())
+                    setZonosError(null)
+                  }}
+                />
+              </div>
+              <p className={styles.helper}>Tenés 5 días para pagar el envío. Si no, Zonos anula el prepago y no te cobra nada.</p>
+
+              <div className={styles.howTo}>
+                <button
+                  type="button"
+                  className={styles.howToHeader}
+                  aria-expanded={howToOpen}
+                  onClick={() => setHowToOpen((value) => !value)}
+                >
+                  ¿Cómo declaro en Zonos?
+                  {/* Lucide «chevron-down» (ISC), en línea: el proyecto no tiene lucide-react instalado. */}
+                  <span className={cn(styles.chevron, howToOpen && styles.chevronOpen)} aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </span>
+                </button>
+                {howToOpen && (
+                  <div className={styles.howToBody}>
+                    <ol className={styles.howToSteps}>
+                      <li>Declará tu envío en Zonos</li>
+                      <li>Prepagá en Zonos</li>
+                      <li>Ingresá el ID acá</li>
+                    </ol>
+                    <h3 className={styles.subTitle}>¿Qué es Zonos?</h3>
+                    <p className={styles.text}>
+                      Zonos es la plataforma donde preparás tu paquete con destino a EE. UU. o la Unión Europea: declarás
+                      el contenido y prepagás los derechos e impuestos del país de destino.
+                    </p>
+                    <p className={styles.text}>
+                      Descargá la app Zonos o usala en versión web. <strong>No requiere suscripción</strong>: abrila,
+                      registrate y empezá a usarla.
+                    </p>
+                    <div className={styles.storeLinks}>
+                      {STORE_LINKS.map(({ label, icon }) => (
+                        <button
+                          key={label}
+                          type="button"
+                          className={styles.storeLink}
+                          onClick={() => showToast(`El enlace a ${label} todavía no está definido.`, 'info')}
+                        >
+                          {icon}
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <hr className={styles.divider} />
+                    <h3 className={styles.subTitle}>Datos para declarar en Zonos</h3>
+                    <p className={styles.text}>
+                      Cargá en Zonos cada artículo con estos mismos datos. El valor es <strong>por unidad</strong>, tal
+                      como lo declaraste.
+                    </p>
+                    <div className={styles.zonosTableWrap}>
+                    <table className={styles.zonosTable}>
+                      <thead>
+                        <tr>
+                          <th>Artículo</th>
+                          <th>Posición arancelaria</th>
+                          <th>Cantidad</th>
+                          <th>Valor unitario</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {zonosItems.map((item) => (
+                          <tr key={item.name}>
+                            <td>{item.name}</td>
+                            <td>{item.code}</td>
+                            <td>{item.qty}</td>
+                            <td>
+                              <strong>{item.value}</strong>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    </div>
+                    <button
+                      type="button"
+                      className={styles.zonosButton}
+                      onClick={() => showToast('El enlace a Zonos todavía no está definido.', 'info')}
+                    >
+                      Ir a Zonos
+                      <ArrowUpRightIcon />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {zonosError === 'invalid' && <Alert tone="danger">El ID de declaración es incorrecto</Alert>}
+              {zonosError === 'expired' && (
+                <Alert tone="danger" title="ID de declaración caducado">
+                  Pasaron más de 5 días y el ID de declaración caducó. Declaralo de nuevo en Zonos e ingresá el nuevo ID.
+                </Alert>
+              )}
+            </section>
+          )}
+
+          {(view === 'PAGO' || view === 'PAGADO') && (
+            <section className={styles.section}>
+              {/* Entrada desde «Prepagado en Zonos» (Figma 16297:37616 / 16297:37779). Texto a validar (OPEN-GE-04). */}
+              {view === 'PAGO' && enteredPrepaid && !noZonos && (
+                <Alert tone="warning" title={`Pagá el envío hasta el ${addDays(row.date, 5)}`}>
+                  Ya registramos tu declaración en Zonos (ID {row.zonosId}). Si no pagás el envío dentro de los 5 días del
+                  prepago, Zonos lo anula y vas a tener que declarar de nuevo.
+                </Alert>
+              )}
+              {/* Destino sin Zonos (Figma 16297:37924). Texto a validar (OPEN-GE-01). */}
+              {view === 'PAGO' && noZonos && (
+                <Alert tone="warning" title="Este destino no usa Zonos">
+                  No tenés que declarar ni prepagar en Zonos los tributos del país de destino. Puede que el destinatario
+                  tenga que pagarlos al recibir el envío.
+                </Alert>
+              )}
+              {view === 'PAGADO' && paidBanner === 'ok' && (
+                <Alert tone="success" title={`Envío pagado · ${TOTAL}`}>
+                  N° de seguimiento: {row.tracking}.
+                  {!noZonos && ` Zonos asoció la declaración ${row.zonosId} a este N° de seguimiento.`}
+                </Alert>
+              )}
+              {view === 'PAGADO' && paidBanner === 'kept' && (
+                <Alert tone="success" title={`Tu pago se mantiene · ${TOTAL}`}>
+                  Registramos el nuevo ID de declaración y no tenés que volver a pagar el envío. N° de seguimiento:{' '}
+                  {row.tracking}. Zonos asoció la nueva declaración a este N° de seguimiento.
+                </Alert>
+              )}
+
+              <p className={styles.sectionTitle}>
+                {view === 'PAGO' ? 'Realizá tu pago' : 'Detalle del pago'}{' '}
+                {view === 'PAGADO' && <span className={styles.inlineMuted}>N° de seguimiento: {row.tracking}</span>}
+              </p>
+              {view === 'PAGO' && <p className={styles.text}>Ítems cotizados: 1</p>}
+
+              <table className={styles.itemsTable}>
+                <thead>
+                  <tr>
+                    <th>Producto</th>
+                    <th>Integración</th>
+                    <th>Origen</th>
+                    <th>Destino</th>
+                    <th>
+                      Peso <small>(informado)</small>
+                    </th>
+                    <th>
+                      Peso <small>(volumétrico)</small>
+                    </th>
+                    <th>
+                      Medidas <small>(Largo x Ancho x Alto)</small>
+                    </th>
+                    <th>
+                      Precio <small>(IVA incluido)</small>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>
+                      <img src={internacionalIcon} alt="Envío internacional" className={styles.productIcon} />
+                    </td>
+                    <td>MiCorreo</td>
+                    <td>{row.originBranch}</td>
+                    <td>{row.destination}</td>
+                    <td>{formatWeightKg(details.weightKg)}</td>
+                    <td>{VOLUMETRIC}</td>
+                    <td>{details.measures}</td>
+                    <td>{POSTAL_PRICE}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div className={styles.payRow}>
+                {/* G-11: en el estado pagado el selector no se muestra (Figma lo deja, deshabilitado). */}
+                {view === 'PAGO' ? (
+                  <div>
+                    <p className={styles.payTitle}>Seleccioná un medio de pago</p>
+                    <label className={styles.payMethod}>
+                      <input type="radio" name="pay-method" defaultChecked />
+                      Mercado Pago
+                    </label>
+                  </div>
+                ) : (
+                  <span />
+                )}
+                <div className={styles.totalsCard}>
+                  <p>
+                    <span>{details.service}</span>
+                    <span>{POSTAL_PRICE}</span>
+                  </p>
+                  <p>
+                    <span>Tributos nacionales (ARCA)</span>
+                    <span>{ARCA_TAX}</span>
+                  </p>
+                  {cost.representationCost > 0 && (
+                    <p>
+                      <span>Sin representación ante Aduana</span>
+                      <span>{money(cost.representationCost)}</span>
+                    </p>
+                  )}
+                  <p className={styles.subtotal}>
+                    <strong>Subtotal:</strong>
+                    <strong>{TOTAL}</strong>
+                  </p>
+                </div>
+              </div>
+              <p className={styles.grandTotal}>
+                {view === 'PAGO' ? 'Precio total' : 'Total pagado'}: {TOTAL}
+                <small>(con impuestos e IVA incluido)</small>
+              </p>
+
+              {/* Figma 16027:76943: el aviso trae la acción para cargar un ID nuevo (D-09: el pago se conserva). */}
+              {view === 'PAGADO' && paidBanner === 'id-expired' && (
+                <Alert
+                  tone="danger"
+                  title="ID declaración de Zonos vencido (incorrecto)"
+                  action={
+                    <button type="button" className={styles.alertAction} onClick={handlePaidNext}>
+                      Renovar ID declaración <span aria-hidden="true">›</span>
+                    </button>
+                  }
+                >
+                  Ingresá un nuevo código. No tenés que volver a pagar el envío: tu pago se mantiene.
+                </Alert>
+              )}
+            </section>
+          )}
+
+          {view === 'FACTURA' && (
+            <section className={styles.section}>
+              <p className={styles.text}>
+                Este envío tiene fines comerciales: tenés que asociar la factura E de exportación de la venta de los
+                productos que enviás.
+              </p>
+              <div className={styles.narrow}>
+                <Input
+                  id="invoice-e"
+                  label="N° de factura E"
+                  placeholder="0001-00012345"
+                  value={invoice}
+                  invalid={invoiceError !== null}
+                  onChange={(event) => {
+                    setInvoice(event.currentTarget.value)
+                    setInvoiceError(null)
+                  }}
+                />
+              </div>
+              {/* Componente «Qué factura cargar» (Figma 16243:38424): va debajo del campo y antes de la Error Box. */}
+              <div className={styles.invoiceCard}>
+                <p className={styles.invoiceCardTitle}>¿Qué factura tenés que cargar?</p>
+                <ul className={styles.invoiceList}>
+                  <li>La emitís vos en ARCA, con el CUIT de tu cuenta, antes de asociarla acá.</li>
+                  <li>Se factura el valor declarado de los productos que enviás, no el costo del envío.</li>
+                  <li>Cuando la cargues, la validamos con ARCA: que exista, que la haya emitido tu CUIT y que el monto coincida.</li>
+                </ul>
+                <p className={styles.invoiceAmount}>
+                  <span>Monto a facturar (valor declarado)</span>
+                  <strong>{DECLARED_USD}</strong>
+                </p>
+              </div>
+              {invoiceError !== null && (
+                <Alert tone="danger" title={invoiceError.title}>
+                  {invoiceError.text}
+                </Alert>
+              )}
+            </section>
+          )}
+
+          <div className={styles.actions}>
+            <Button variant="tertiary" onClick={goToList}>
+              Cancelar
+            </Button>
+            <div className={styles.actionsEnd}>
+              {view === 'PAGO' && !noZonos && (
+                <Button variant="secondary" size="step" onClick={() => setView('TRIBUTOS')}>
+                  Atrás
+                </Button>
+              )}
+              {view === 'FACTURA' && (
+                <Button variant="secondary" size="step" onClick={() => setView('PAGADO')}>
+                  Atrás
+                </Button>
+              )}
+              {view === 'TRIBUTOS' && (
+                <Button variant="primary" size="step" disabled={zonosId.trim() === ''} onClick={handleTributosNext}>
+                  Siguiente
+                </Button>
+              )}
+              {view === 'PAGO' && (
+                <Button variant="primary" size="step" onClick={() => setPayPhase('security')}>
+                  Pagar
+                </Button>
+              )}
+              {view === 'PAGADO' && (
+                <Button variant="primary" size="step" onClick={handlePaidNext}>
+                  Siguiente
+                </Button>
+              )}
+              {view === 'FACTURA' && (
+                <Button variant="primary" size="step" disabled={invoice.trim() === ''} onClick={handleInvoiceFinish}>
+                  Finalizar
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <SummaryPanel row={row} />
+      </div>
+
+      {payPhase === 'security' && <SecurityCheckModal onPassed={() => setPayPhase('mp')} />}
+      {payPhase === 'mp' && (
+        <MercadoPagoCheckout amountLabel={MP_TOTAL} onBack={() => setPayPhase(null)} onPaid={handlePaid} />
+      )}
+    </PageContainer>
+  )
+}
+
+function LabelModal({ isOpen, onClose }: { readonly isOpen: boolean; readonly onClose: () => void }) {
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Mensaje"
+      size="md"
+      footer={
+        <Button variant="primary" onClick={onClose}>
+          Aceptar
+        </Button>
+      }
+    >
+      <p style={{ margin: 0, textAlign: 'center' }}>Mientras procesamos tus rótulos, podés seguir operando con normalidad</p>
+    </Modal>
+  )
+}

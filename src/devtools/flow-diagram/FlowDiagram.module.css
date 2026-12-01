@@ -1,0 +1,128 @@
+/*
+ * Diagrama de flujo — herramienta interna descartable (ver flowData.ts).
+ * Nodos en HTML (para que el texto haga wrap sin drama) + conectores en un
+ * `<svg>` superpuesto, ambos posicionados desde la misma grilla de
+ * coordenadas que calcula FlowDiagram.tsx.
+ */
+
+.canvas {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.edges {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.edgePath {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.edgePathDashed {
+  stroke-dasharray: 5 5;
+}
+
+.arrowHead {
+  fill: var(--text-muted);
+}
+
+.edgeLabelWrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.edgeLabel {
+  background-color: var(--surface-page);
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.edgeLabelMuted {
+  color: var(--text-muted);
+  font-style: italic;
+  font-weight: var(--font-weight-medium);
+}
+
+/* --- Nodos ---------------------------------------------------------------- */
+
+.node {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 var(--space-4);
+  text-align: center;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+}
+
+.nodeLabel {
+  position: relative;
+  z-index: 1;
+}
+
+.nodeRef {
+  position: relative;
+  z-index: 1;
+  color: inherit;
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+.nodeStart,
+.nodeEnd {
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-row);
+  font-weight: var(--font-weight-bold);
+}
+
+.nodeStart {
+  background-color: var(--correo-yellow);
+  color: var(--correo-blue);
+}
+
+.nodeEnd {
+  background-color: var(--correo-blue);
+  color: var(--white);
+}
+
+.nodeStep {
+  border: var(--border-width-thin) solid var(--border-default);
+  border-radius: var(--radius-md);
+  background-color: var(--surface-raised);
+  box-shadow: var(--shadow-row);
+  color: var(--text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.nodeDecision {
+  color: var(--text-primary);
+  font-weight: var(--font-weight-bold);
+}
+
+/* Rombo real vía `clip-path` (no un cuadrado rotado): así funciona con
+ * cualquier proporción ancho/alto, no sólo con una caja cuadrada. */
+.diamond {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border: var(--border-width-thin) solid var(--border-default);
+  clip-path: polygon(50% 2%, 98% 50%, 50% 98%, 2% 50%);
+  background: linear-gradient(135deg, var(--surface-raised), var(--surface-sunken));
+}
