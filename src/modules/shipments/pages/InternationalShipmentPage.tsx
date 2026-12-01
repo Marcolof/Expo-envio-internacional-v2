@@ -6,7 +6,7 @@ import { cn } from '@/shared/lib/cn'
 import type { SelectOption } from '@/core/types/common'
 import { COUNTRIES } from '@/shared/lib/countries'
 import { PageContainer } from '@/shared/layout/PageContainer'
-import { formatUsd, formatWeightKg } from '@/shared/lib/formatCurrency'
+import { formatUsd, formatWeightKg, formatWeightLimitKg, limitWeightDecimals } from '@/shared/lib/formatCurrency'
 import { Alert, ErrorBox } from '@/shared/ui/Alert'
 import { chooseText, enterText, useFormValidation } from '@/shared/forms/useFormValidation'
 import { Button } from '@/shared/ui/Button'
@@ -815,7 +815,7 @@ export function InternationalShipmentPage() {
                           <InfoIcon />
                           Peso máximo (tener en cuenta el peso del embalaje)
                         </span>
-                        <span className={styles.totalValue}>{formatWeightKg(MAX_SHIPMENT_WEIGHT_KG)}</span>
+                        <span className={styles.totalValue}>{formatWeightLimitKg(MAX_SHIPMENT_WEIGHT_KG)}</span>
                       </div>
                     </div>
 
@@ -902,9 +902,10 @@ export function InternationalShipmentPage() {
                     id="package-weight"
                     label="Peso del paquete (kg)"
                     inputMode="decimal"
+                    hint="Hasta 3 decimales. Ej.: 3,200"
                     value={packageWeightKg}
                     {...packageForm.field('weight')}
-                    onChange={(event) => setPackageWeightKg(event.currentTarget.value)}
+                    onChange={(event) => setPackageWeightKg(limitWeightDecimals(event.currentTarget.value))}
                   />
 
                   <div className={styles.totalRow}>
@@ -913,7 +914,7 @@ export function InternationalShipmentPage() {
                       Peso máximo (tener en cuenta el peso del embalaje)
                     </span>
                     <span className={cn(styles.totalValue, styles.smallText)}>
-                      {formatWeightKg(PACKAGE_MAX_WEIGHT_KG)}
+                      {formatWeightLimitKg(PACKAGE_MAX_WEIGHT_KG)}
                     </span>
                   </div>
 

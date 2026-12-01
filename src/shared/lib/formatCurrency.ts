@@ -52,10 +52,30 @@ export function formatUsd(amount: number): string {
   return `USD ${formatAmountOnly(amount)}`
 }
 
-/** Peso en kilogramos, con hasta 3 decimales. `1.5` → `"1,5 kg"` */
+/** D-17 (01/12/2026): los pesos se muestran siempre con 3 decimales. `3.2` → `"3,200 kg"` */
 export function formatWeightKg(kilograms: number): string {
-  const value = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 3 }).format(kilograms)
+  const value = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 3, maximumFractionDigits: 3 }).format(kilograms)
   return `${value} kg`
+}
+
+/** Límites de peso (p. ej. «Peso máximo»): son reglas, no valores cargados; van sin decimales. `20` → `"20 kg"` */
+export function formatWeightLimitKg(kilograms: number): string {
+  return `${new Intl.NumberFormat('es-AR', { maximumFractionDigits: 3 }).format(kilograms)} kg`
+}
+
+/** D-17: cantidad máxima de decimales en un peso. */
+export const WEIGHT_MAX_DECIMALS = 3
+
+/**
+ * Deja en un input de peso solo dígitos y un separador decimal (punto o coma) y
+ * corta lo que pase del tercer decimal. `"0.5829"` → `"0.582"`
+ */
+export function limitWeightDecimals(value: string): string {
+  const clean = value.replace(/[^\d.,]/g, '')
+  const match = /^(\d*)([.,])?(\d*)/.exec(clean)
+  if (match === null) return ''
+  const [, whole = '', separator, decimals = ''] = match
+  return separator === undefined ? whole : `${whole}${separator}${decimals.slice(0, WEIGHT_MAX_DECIMALS)}`
 }
 
 /** Medidas del paquete en centímetros. `"30 x 20 x 10 cm"` */

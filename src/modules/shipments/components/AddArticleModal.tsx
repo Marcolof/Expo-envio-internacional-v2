@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { enterText, useFormValidation } from '@/shared/forms/useFormValidation'
-import { formatUsd, formatWeightKg } from '@/shared/lib/formatCurrency'
+import { formatUsd, formatWeightKg, formatWeightLimitKg, limitWeightDecimals } from '@/shared/lib/formatCurrency'
 import { Button } from '@/shared/ui/Button'
 import { Input } from '@/shared/ui/Input'
 import { Modal } from '@/shared/ui/Modal'
@@ -26,19 +26,6 @@ export interface AddArticleModalProps {
 
 const RESPONSIBILITY_NOTICE =
   'La clasificación obtenida es únicamente orientativa. El expedidor es responsable de verificar y declarar la posición arancelaria para el correcto tratamiento del envío. Correo Argentino y VUCE no responden por errores en la posición arancelaria declarada.'
-
-/**
- * D-17 (01/12/2026): los pesos admiten hasta 3 decimales. Deja solo dígitos y un
- * separador decimal (punto o coma) y corta lo que pase del tercer decimal.
- */
-const WEIGHT_MAX_DECIMALS = 3
-const limitWeightDecimals = (value: string) => {
-  const clean = value.replace(/[^\d.,]/g, '')
-  const match = /^(\d*)([.,])?(\d*)/.exec(clean)
-  if (match === null) return ''
-  const [, whole = '', separator, decimals = ''] = match
-  return separator === undefined ? whole : `${whole}${separator}${decimals.slice(0, WEIGHT_MAX_DECIMALS)}`
-}
 
 const toNumber = (value: string) => {
   const n = Number(value.replace(',', '.'))
@@ -329,7 +316,7 @@ export function AddArticleModal({
                   </svg>
                   Peso máximo (tener en cuenta el peso del embalaje)
                 </dt>
-                <dd>{formatWeightKg(maxWeightKg)}</dd>
+                <dd>{formatWeightLimitKg(maxWeightKg)}</dd>
               </div>
             </dl>
           </>
