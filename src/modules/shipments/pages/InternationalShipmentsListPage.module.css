@@ -42,7 +42,8 @@
   min-width: 1100px;
   border-collapse: separate;
   border-spacing: 0 var(--table-row-gap);
-  font-size: var(--font-size-2xs);
+  /* Figma 15876:37147: cabecera SemiBold 12 y celdas Medium 12. */
+  font-size: var(--font-size-xs);
   text-align: center;
 }
 
@@ -91,9 +92,11 @@
   line-height: var(--line-height-snug);
 }
 
+/* Aclaración bajo el valor (ej. «Regalo», «Se carga en Gestionar»): Regular 12 en Figma. */
 .subtle {
   display: block;
   color: var(--text-secondary);
+  font-weight: var(--font-weight-regular);
 }
 
 .tracking {
