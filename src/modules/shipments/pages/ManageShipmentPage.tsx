@@ -10,6 +10,7 @@ import { StepFlow } from '@/shared/ui/StepFlow'
 import { useToast } from '@/shared/ui/Toast'
 // Simulación de la maqueta (Zonos, ARCA). No forma parte del producto.
 import { useSimulated } from '@/demo/simulation'
+import { enterText, useFormValidation } from '@/shared/forms/useFormValidation'
 import { DEMO_STEP_PARAM, getFlowOptions, setFlowStep, useFlowOptions } from '@/demo/flow/flowProgress'
 import internacionalIcon from '@/assets/icons/internacional.svg'
 import { MercadoPagoCheckout, SecurityCheckModal } from '../components/manage/PaymentSimulation'
@@ -248,6 +249,12 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   }, [fillRequest])
   const [invoiceError, setInvoiceError] = useState<InvoiceError | null>(null)
   const [labelModalOpen, setLabelModalOpen] = useState(false)
+  // Regla FV v0.2: campos de formularios cortos (CTA deshabilitado con el campo vacío, FV-06);
+  // al salir vacíos muestran su texto de soporte. Los errores de Zonos y ARCA siguen en su aviso.
+  const manageForm = useFormValidation({
+    zonosId: zonosId.trim() === '' ? enterText('el ID de declaración') : null,
+    invoice: invoice.trim() === '' ? enterText('el N° de factura E') : null,
+  })
 
   /** Destino sin Zonos (OPEN-GE-01, decisión propuesta Figma 16297:37924): no hay paso Tributos. */
   const noZonos = row.noZonos === true
@@ -508,6 +515,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                   placeholder="ID de declaración"
                   value={zonosId}
                   invalid={zonosError !== null}
+                  {...manageForm.field('zonosId')}
                   onChange={(event) => {
                     setZonosId(event.currentTarget.value.toUpperCase())
                     setZonosError(null)
@@ -752,6 +760,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                   placeholder="0001-00012345"
                   value={invoice}
                   invalid={invoiceError !== null}
+                  {...manageForm.field('invoice')}
                   onChange={(event) => {
                     setInvoice(event.currentTarget.value)
                     setInvoiceError(null)

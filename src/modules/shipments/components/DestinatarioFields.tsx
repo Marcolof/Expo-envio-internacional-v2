@@ -1,3 +1,4 @@
+import type { FieldValidationState } from '@/shared/forms/useFormValidation'
 import { Input } from '@/shared/ui/Input'
 import type { PhoneCountryCodeOption } from '../mocks/shipments.mocks'
 import { PhoneCountryCodeSelect } from './PhoneCountryCodeSelect'
@@ -16,6 +17,8 @@ export interface DestinatarioFieldsProps {
   readonly values: DestinatarioValues
   readonly onChange: <K extends keyof DestinatarioValues>(field: K, value: DestinatarioValues[K]) => void
   readonly phoneCountryCodeOptions: readonly PhoneCountryCodeOption[]
+  /** Regla FV v0.2: texto de soporte y `onBlur` de los obligatorios. */
+  readonly validation?: (id: 'recipient-full-name' | 'recipient-phone' | 'recipient-email') => FieldValidationState
 }
 
 /**
@@ -27,7 +30,7 @@ export interface DestinatarioFieldsProps {
  * telefónico / Teléfono", pero el diseño los muestra al revés. Se prioriza
  * el diseño — discrepancia registrada en ANALISIS-FUNCIONAL.md §3.1.
  */
-export function DestinatarioFields({ values, onChange, phoneCountryCodeOptions }: DestinatarioFieldsProps) {
+export function DestinatarioFields({ values, onChange, phoneCountryCodeOptions, validation }: DestinatarioFieldsProps) {
   return (
     <div className={styles.fields}>
       <div className={styles.row}>
@@ -35,6 +38,7 @@ export function DestinatarioFields({ values, onChange, phoneCountryCodeOptions }
           id="recipient-full-name"
           label="Nombre y apellido"
           value={values.fullName}
+          {...validation?.('recipient-full-name')}
           onChange={(event) => onChange('fullName', event.currentTarget.value)}
         />
         <Input
@@ -59,6 +63,7 @@ export function DestinatarioFields({ values, onChange, phoneCountryCodeOptions }
           hint="Ej.: 30 12345678"
           inputMode="tel"
           value={values.phone}
+          {...validation?.('recipient-phone')}
           onChange={(event) => onChange('phone', event.currentTarget.value)}
         />
       </div>
@@ -68,6 +73,7 @@ export function DestinatarioFields({ values, onChange, phoneCountryCodeOptions }
         label="Correo electrónico"
         type="email"
         value={values.email}
+        {...validation?.('recipient-email')}
         onChange={(event) => onChange('email', event.currentTarget.value)}
       />
 

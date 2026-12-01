@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { enterText, useFormValidation } from '@/shared/forms/useFormValidation'
 import { formatUsd, formatWeightKg } from '@/shared/lib/formatCurrency'
 import { Button } from '@/shared/ui/Button'
 import { Input } from '@/shared/ui/Input'
@@ -68,6 +69,8 @@ export function AddArticleModal({
   const [quantity, setQuantity] = useState('')
   const [unitPrice, setUnitPrice] = useState('')
   const [unitWeight, setUnitWeight] = useState('')
+  /** Lo completa `articleForm` más abajo: al cerrar el modal se limpia la validación. */
+  const resetValidation = useRef<() => void>(() => undefined)
 
   const reset = () => {
     setStep(1)
@@ -82,6 +85,7 @@ export function AddArticleModal({
     setQuantity('')
     setUnitPrice('')
     setUnitWeight('')
+    resetValidation.current()
   }
 
   useEffect(() => {
@@ -132,6 +136,14 @@ export function AddArticleModal({
   const price = toNumber(unitPrice)
   const weight = toNumber(unitWeight)
   const canAdd = qty !== null && Number.isInteger(qty) && price !== null && weight !== null
+  // Regla FV v0.2: formulario corto (Figma: «Agregar» deshabilitado hasta completar, FV-06);
+  // al salir de un campo vacío se muestra su texto de soporte.
+  const articleForm = useFormValidation({
+    quantity: qty === null || !Number.isInteger(qty) ? enterText('la cantidad') : null,
+    unitPrice: price === null ? enterText('el precio unitario') : null,
+    unitWeight: weight === null ? enterText('el peso unitario') : null,
+  })
+  resetValidation.current = articleForm.reset
 
   const handleAdd = () => {
     if (!canAdd || selectedLeaf === null || chosen === null) return
@@ -252,6 +264,7 @@ export function AddArticleModal({
                 placeholder="Cantidad"
                 inputMode="numeric"
                 value={quantity}
+                {...articleForm.field('quantity')}
                 onChange={(event) => setQuantity(event.currentTarget.value.replace(/[^\d]/g, ''))}
               />
               <Input
@@ -260,6 +273,7 @@ export function AddArticleModal({
                 placeholder="Precio unitario en dólares"
                 inputMode="decimal"
                 value={unitPrice}
+                {...articleForm.field('unitPrice')}
                 onChange={(event) => setUnitPrice(event.currentTarget.value.replace(/[^\d.,]/g, ''))}
               />
               <Input
@@ -268,6 +282,7 @@ export function AddArticleModal({
                 placeholder="Peso unitario (Kg)"
                 inputMode="decimal"
                 value={unitWeight}
+                {...articleForm.field('unitWeight')}
                 onChange={(event) => setUnitWeight(event.currentTarget.value.replace(/[^\d.,]/g, ''))}
               />
             </div>

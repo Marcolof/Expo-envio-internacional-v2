@@ -42,6 +42,16 @@
   overflow-wrap: anywhere;
 }
 
+/* Error Box con varios errores (regla FV v0.2): lista con viñetas.
+ * `.alert .list` le gana al reset global `ul[class]` de globals.css. */
+.alert .list {
+  margin: 0;
+  padding-left: var(--space-4);
+  display: grid;
+  gap: var(--space-1);
+  list-style: disc;
+}
+
 /* Acción del aviso: queda a la derecha y centrada verticalmente. */
 .action {
   flex-shrink: 0;

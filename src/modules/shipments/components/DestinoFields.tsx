@@ -1,5 +1,6 @@
 import circleMinusIcon from '@/assets/icons/circle-minus.svg'
 import circlePlusIcon from '@/assets/icons/circle-plus.svg'
+import type { FieldValidationState } from '@/shared/forms/useFormValidation'
 import { Input } from '@/shared/ui/Input'
 import styles from './DestinoFields.module.css'
 
@@ -23,6 +24,10 @@ export interface DestinoFieldsProps {
   readonly onAddressLineChange: (index: number, value: string) => void
   readonly onAddAddressLine: () => void
   readonly onRemoveAddressLine: (index: number) => void
+  /** Regla FV v0.2: texto de soporte y `onBlur` de los obligatorios. */
+  readonly validation?: (
+    id: 'destination-city' | 'destination-postal-code' | 'destination-address-1',
+  ) => FieldValidationState
 }
 
 /**
@@ -43,6 +48,7 @@ export function DestinoFields({
   onAddressLineChange,
   onAddAddressLine,
   onRemoveAddressLine,
+  validation,
 }: DestinoFieldsProps) {
   const canAddAddressLine = addressLines.length < MAX_ADDRESS_LINES
 
@@ -73,6 +79,7 @@ export function DestinoFields({
           id="destination-city"
           label="Ciudad"
           value={city}
+          {...validation?.('destination-city')}
           onChange={(event) => onCityChange(event.currentTarget.value)}
         />
         <Input
@@ -80,6 +87,7 @@ export function DestinoFields({
           label="Código postal"
           hint="Código postal · Ej.: 11200"
           value={postalCode}
+          {...validation?.('destination-postal-code')}
           onChange={(event) => onPostalCodeChange(event.currentTarget.value)}
         />
       </div>
@@ -98,6 +106,7 @@ export function DestinoFields({
                 label={`Línea de dirección ${index + 1}`}
                 maxLength={ADDRESS_LINE_MAX_LENGTH}
                 value={line}
+                {...(index === 0 ? validation?.('destination-address-1') : undefined)}
                 onChange={(event) => onAddressLineChange(index, event.currentTarget.value)}
                 className={styles.addressLineInput}
               />

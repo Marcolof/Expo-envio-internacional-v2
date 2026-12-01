@@ -7,7 +7,8 @@ import type { SelectOption } from '@/core/types/common'
 import { COUNTRIES } from '@/shared/lib/countries'
 import { PageContainer } from '@/shared/layout/PageContainer'
 import { formatUsd, formatWeightKg } from '@/shared/lib/formatCurrency'
-import { Alert } from '@/shared/ui/Alert'
+import { Alert, ErrorBox } from '@/shared/ui/Alert'
+import { chooseText, enterText, useFormValidation } from '@/shared/forms/useFormValidation'
 import { Button } from '@/shared/ui/Button'
 import { Checkbox } from '@/shared/ui/Checkbox'
 import { EmptyState } from '@/shared/ui/EmptyState'
@@ -130,60 +131,49 @@ const PACKAGE_MEASURES_ERROR =
 const PACKAGE_WEIGHT_ERROR =
   'El peso del paquete supera el máximo permitido para envíos internacionales. Ingresá un peso de hasta 20 kg para continuar.'
 
-function validatePackageStep(
+/** Valor numérico positivo de un input, o null si está vacío o no es válido. */
+function positiveNumber(value: string): number | null {
+  if (value.trim() === '') return null
+  const n = Number(value.replace(',', '.'))
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
+/**
+ * Reglas de negocio del paso Paquete (los campos vacíos se informan aparte, debajo de cada
+ * campo y en la Error Box: regla FV v0.2). Solo se evalúan con los datos ya cargados.
+ */
+function packageRuleErrors(
   lengthCm: string,
   widthCm: string,
   heightCm: string,
   packageWeightKg: string,
   declaredContentWeightKg: number,
-): string | null {
-  const length = Number(lengthCm)
-  const width = Number(widthCm)
-  const height = Number(heightCm)
-
-  const hasValidMeasures =
-    lengthCm.trim() !== '' &&
-    widthCm.trim() !== '' &&
-    heightCm.trim() !== '' &&
-    Number.isFinite(length) &&
-    Number.isFinite(width) &&
-    Number.isFinite(height) &&
-    length > 0 &&
-    width > 0 &&
-    height > 0
-
-  if (!hasValidMeasures) {
-    return 'Completá el largo, el ancho y el alto del paquete para continuar.'
-  }
+): string[] {
+  const length = positiveNumber(lengthCm)
+  const width = positiveNumber(widthCm)
+  const height = positiveNumber(heightCm)
+  const weight = positiveNumber(packageWeightKg)
+  const errors: string[] = []
 
   // Figma 11695:15321: suma de lados hasta 90 cm y ningún lado mayor a 60 cm.
-  const sides = [length, width, height]
-  const weightForCheck = Number(packageWeightKg)
   // En Figma la regla de medidas aparece con «Pequeño paquete (Hasta 2kg)»; con
   // «Encomienda (Hasta 20kg)» solo se valida el peso. Se aplica hasta 2 kg.
-  const isSmallPacket = Number.isFinite(weightForCheck) && weightForCheck > 0 && weightForCheck <= SMALL_PACKET_MAX_KG
+  const isSmallPacket = weight !== null && weight <= SMALL_PACKET_MAX_KG
   const measuresExceeded =
     isSmallPacket &&
-    (sides.reduce((sum, side) => sum + side, 0) > PACKAGE_MAX_SIDES_SUM_CM ||
-      sides.some((side) => side > PACKAGE_MAX_SIDE_CM))
-  const lighterThanContent =
-    Number.isFinite(weightForCheck) && weightForCheck > 0 && weightForCheck < declaredContentWeightKg
-  if (measuresExceeded || lighterThanContent) {
-    return PACKAGE_MEASURES_ERROR
-  }
-
-  const weight = Number(packageWeightKg)
-  const hasValidWeight = packageWeightKg.trim() !== '' && Number.isFinite(weight) && weight > 0
-  if (!hasValidWeight) {
-    return 'Completá el peso del paquete para continuar.'
-  }
-
-  if (weight > PACKAGE_MAX_WEIGHT_KG) {
-    return PACKAGE_WEIGHT_ERROR
-  }
-
-  return null
+    length !== null &&
+    width !== null &&
+    height !== null &&
+    (length + width + height > PACKAGE_MAX_SIDES_SUM_CM ||
+      [length, width, height].some((side) => side > PACKAGE_MAX_SIDE_CM))
+  const lighterThanContent = weight !== null && weight < declaredContentWeightKg
+  if (measuresExceeded || lighterThanContent) errors.push(PACKAGE_MEASURES_ERROR)
+  if (weight !== null && weight > PACKAGE_MAX_WEIGHT_KG) errors.push(PACKAGE_WEIGHT_ERROR)
+  return errors
 }
+
+/** Formato mínimo de email (FV-12: el error de formato va a la Error Box). */
+const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /** Peso máximo del envío en el estado inicial de Figma (11695:15224). */
 const MAX_SHIPMENT_WEIGHT_KG = 20
@@ -255,14 +245,12 @@ export function InternationalShipmentPage() {
   const [declarationAccepted, setDeclarationAccepted] = useState(false)
   const [articles, setArticles] = useState<readonly DeclaredArticle[]>([])
   const [isArticleModalOpen, setArticleModalOpen] = useState(false)
-  const [declarationError, setDeclarationError] = useState<string | null>(null)
 
   const [frequentMeasureId, setFrequentMeasureId] = useState('-1')
   const [lengthCm, setLengthCm] = useState('')
   const [widthCm, setWidthCm] = useState('')
   const [heightCm, setHeightCm] = useState('')
   const [packageWeightKg, setPackageWeightKg] = useState('')
-  const [packageError, setPackageError] = useState<string | null>(null)
 
   const [originRemitenteId, setOriginRemitenteId] = useState('-1')
   const [originProvinceCode, setOriginProvinceCode] = useState('-1')
@@ -382,13 +370,11 @@ export function InternationalShipmentPage() {
       },
     ])
     setDeclarationAccepted(true)
-    setDeclarationError(null)
     {
       setLengthCm('50')
       setWidthCm('40')
       setHeightCm('30')
       setPackageWeightKg('12')
-      setPackageError(null)
     }
     {
       setOriginRemitenteId(SAVED_ORIGIN_ADDRESSES[0]?.value ?? '-1')
@@ -463,6 +449,62 @@ export function InternationalShipmentPage() {
     }
     return null
   })()
+
+  /* --- Validación de formularios (regla FV v0.2, global) -----------------------
+   * Al salir de un campo vacío: solo texto de soporte. Al presionar Siguiente / Guardar:
+   * Error Box con todos los errores del paso. */
+  const declarationForm = useFormValidation(
+    {
+      country: country === '-1' ? chooseText('un país de destino') : null,
+      category: category === '-1' ? chooseText('una categoría de envío') : null,
+    },
+    [
+      articles.length === 0 &&
+        (articleKind === 'DOCUMENT' ? 'Tenés que agregar al menos un documento.' : 'Tenés que agregar al menos un artículo.'),
+      !declarationAccepted && 'Tenés que confirmar la declaración jurada.',
+    ],
+  )
+
+  const packageForm = useFormValidation(
+    {
+      length: positiveNumber(lengthCm) === null ? enterText('el largo') : null,
+      width: positiveNumber(widthCm) === null ? enterText('el ancho') : null,
+      height: positiveNumber(heightCm) === null ? enterText('el alto') : null,
+      weight: positiveNumber(packageWeightKg) === null ? enterText('el peso del paquete') : null,
+    },
+    packageRuleErrors(lengthCm, widthCm, heightCm, packageWeightKg, totalWeightKg),
+  )
+
+  const originForm = useFormValidation({
+    returnAddress: originRemitenteId === '-1' ? chooseText('una dirección de devolución') : null,
+    province: originProvinceCode === '-1' ? chooseText('una provincia') : null,
+    branch: originBranchCode === '-1' ? chooseText('una sucursal de origen') : null,
+  })
+
+  // Obligatorios de Destino: Figma no los marca; se toma como supuesto (OPEN-FV-01) nombre,
+  // teléfono, correo, ciudad, código postal, primera línea de dirección y servicio postal.
+  const emailValue = destinatario.email.trim()
+  const destinationForm = useFormValidation(
+    {
+      'recipient-full-name': destinatario.fullName.trim() === '' ? enterText('el nombre y apellido') : null,
+      'recipient-phone': destinatario.phone.trim() === '' ? enterText('el número de teléfono') : null,
+      'recipient-email': emailValue === '' ? enterText('el correo electrónico') : null,
+      'destination-city': destinationCity.trim() === '' ? enterText('la ciudad') : null,
+      'destination-postal-code': destinationPostalCode.trim() === '' ? enterText('el código postal') : null,
+      'destination-address-1':
+        (destinationAddressLines[0] ?? '').trim() === '' ? enterText('la dirección de entrega') : null,
+    },
+    [
+      destinatario.phoneCountryCode === '-1' && chooseText('el código de país del teléfono'),
+      emailValue !== '' && !EMAIL_FORMAT.test(emailValue) && 'Revisá el correo electrónico: el formato no es válido.',
+      selectedService === null && chooseText('un servicio postal'),
+    ],
+  )
+
+  const handleGuardar = () => {
+    if (!destinationForm.submit()) return
+    handleSave()
+  }
 
   const summaryDeclarationRows = [
     { label: 'País', value: country === '-1' ? '-' : destinationCountryLabel },
@@ -596,7 +638,6 @@ export function InternationalShipmentPage() {
 
   const handleAcceptDeclaration = (checked: boolean) => {
     setDeclarationAccepted(checked)
-    if (checked) setDeclarationError(null)
   }
 
   const handleFrequentMeasureChange = (id: string) => {
@@ -613,23 +654,16 @@ export function InternationalShipmentPage() {
    * artículo y la declaración jurada confirmada (ver doc funcional §5.5). */
   const handleNext = () => {
     if (declarationBlock !== null) return
-    if (!declarationAccepted) {
-      setDeclarationError('Tenés que confirmar la declaración jurada para continuar.')
-      return
-    }
-    if (country === '-1' || category === '-1' || articles.length === 0) {
-      setDeclarationError('Completá el país, la categoría y agregá al menos un artículo para continuar.')
-      return
-    }
-    setDeclarationError(null)
-    setStep('PAQUETE')
+    if (declarationForm.submit()) setStep('PAQUETE')
   }
 
   /** Valida el paso Paquete (doc funcional §6.2 / §6.3 / §6.4) y avanza a Origen. */
   const handleNextFromPackage = () => {
-    const error = validatePackageStep(lengthCm, widthCm, heightCm, packageWeightKg, totalWeightKg)
-    setPackageError(error)
-    if (error === null) setStep('ORIGEN')
+    if (packageForm.submit()) setStep('ORIGEN')
+  }
+
+  const handleNextFromOrigin = () => {
+    if (originForm.submit()) setStep('DESTINO')
   }
 
   return (
@@ -675,6 +709,7 @@ export function InternationalShipmentPage() {
                     options={COUNTRIES}
                     value={country}
                     invalid={countryUnavailable}
+                    {...declarationForm.field('country')}
                     onChange={(event) => setCountry(event.currentTarget.value)}
                   />
                   {countryInfo !== undefined && (
@@ -725,6 +760,7 @@ export function InternationalShipmentPage() {
                       value={category}
                       disabled={commercial}
                       hint={commercial ? 'Única categoría disponible para envíos con fines comerciales.' : undefined}
+                      {...declarationForm.field('category')}
                       onChange={(event) => setCategory(event.currentTarget.value)}
                     />
 
@@ -800,7 +836,7 @@ export function InternationalShipmentPage() {
                     {declarationBlock !== null ? (
                       <Alert tone="danger">{declarationBlock.message}</Alert>
                     ) : (
-                      declarationError !== null && <Alert tone="danger">{declarationError}</Alert>
+                      <ErrorBox errors={declarationForm.errors} />
                     )}
                   </div>
                 </section>
@@ -826,6 +862,7 @@ export function InternationalShipmentPage() {
                       label="Largo"
                       inputMode="decimal"
                       value={lengthCm}
+                      {...packageForm.field('length')}
                       onChange={(event) => setLengthCm(event.currentTarget.value)}
                     />
                     <Input
@@ -833,6 +870,7 @@ export function InternationalShipmentPage() {
                       label="Ancho"
                       inputMode="decimal"
                       value={widthCm}
+                      {...packageForm.field('width')}
                       onChange={(event) => setWidthCm(event.currentTarget.value)}
                     />
                     <Input
@@ -840,6 +878,7 @@ export function InternationalShipmentPage() {
                       label="Alto"
                       inputMode="decimal"
                       value={heightCm}
+                      {...packageForm.field('height')}
                       onChange={(event) => setHeightCm(event.currentTarget.value)}
                     />
                   </div>
@@ -864,6 +903,7 @@ export function InternationalShipmentPage() {
                     label="Peso del paquete (kg)"
                     inputMode="decimal"
                     value={packageWeightKg}
+                    {...packageForm.field('weight')}
                     onChange={(event) => setPackageWeightKg(event.currentTarget.value)}
                   />
 
@@ -877,7 +917,7 @@ export function InternationalShipmentPage() {
                     </span>
                   </div>
 
-                  {packageError !== null && <Alert tone="danger">{packageError}</Alert>}
+                  <ErrorBox errors={packageForm.errors} />
                 </div>
               </section>
             )}
@@ -909,6 +949,7 @@ export function InternationalShipmentPage() {
                           className={styles.originField}
                           options={SAVED_ORIGIN_ADDRESSES}
                           value={originRemitenteId}
+                          {...originForm.field('returnAddress')}
                           onChange={(event) => setOriginRemitenteId(event.currentTarget.value)}
                         />
                       </div>
@@ -927,6 +968,7 @@ export function InternationalShipmentPage() {
                           className={styles.originField}
                           options={PROVINCE_OPTIONS}
                           value={originProvinceCode}
+                          {...originForm.field('province')}
                           onChange={(event) => {
                             setOriginProvinceCode(event.currentTarget.value)
                             setOriginBranchCode('-1')
@@ -940,6 +982,7 @@ export function InternationalShipmentPage() {
                           options={originBranchOptions}
                           value={originBranchCode}
                           disabled={originBranchOptions.length === 0}
+                          {...originForm.field('branch')}
                           onChange={(event) => setOriginBranchCode(event.currentTarget.value)}
                         />
 
@@ -949,6 +992,8 @@ export function InternationalShipmentPage() {
                           checked={saveOriginBranch}
                           onChange={setSaveOriginBranch}
                         />
+
+                        <ErrorBox errors={originForm.errors} />
                       </div>
                     </div>
 
@@ -969,6 +1014,7 @@ export function InternationalShipmentPage() {
                     values={destinatario}
                     onChange={handleDestinatarioChange}
                     phoneCountryCodeOptions={PHONE_COUNTRY_CODES}
+                    validation={destinationForm.field}
                   />
                 </section>
 
@@ -989,6 +1035,7 @@ export function InternationalShipmentPage() {
                     onAddressLineChange={handleAddressLineChange}
                     onAddAddressLine={handleAddAddressLine}
                     onRemoveAddressLine={handleRemoveAddressLine}
+                    validation={destinationForm.field}
                   />
                 </section>
 
@@ -1023,6 +1070,11 @@ export function InternationalShipmentPage() {
                     />
                   </section>
                 )}
+
+                <section className={cn(styles.section, styles.narrowSection)}>
+                  {/* El CTA de este paso es «Guardar» del Resumen: la Error Box se desplaza a la vista. */}
+                  <ErrorBox errors={destinationForm.errors} scrollIntoView />
+                </section>
               </>
             )}
           </div>
@@ -1047,7 +1099,7 @@ export function InternationalShipmentPage() {
                 currentStep={STEP_LABELS[step]}
                 /* El pago se habilita al elegir servicio postal (paso Destino),
                    misma regla que el flujo nacional. */
-                onPay={selectedService === null ? undefined : handleSave}
+                onPay={step === 'DESTINO' ? handleGuardar : undefined}
                 declarationRows={summaryDeclarationRows}
                 packageRows={summaryPackageRows}
                 originRows={summaryOriginRows}
@@ -1092,7 +1144,7 @@ export function InternationalShipmentPage() {
                       : step === 'PAQUETE'
                         ? handleNextFromPackage
                         : step === 'ORIGEN'
-                          ? () => setStep('DESTINO')
+                          ? handleNextFromOrigin
                           : () => undefined
                   }
                 >
