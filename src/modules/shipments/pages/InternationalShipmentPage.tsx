@@ -931,7 +931,7 @@ export function InternationalShipmentPage() {
                     id="package-weight"
                     label="Peso del paquete (kg)"
                     inputMode="decimal"
-                    hint="Hasta 3 decimales. Ej.: 3,200"
+                    hint="Hasta 3 decimales. Ej.: 3.200"
                     value={packageWeightKg}
                     {...packageForm.field('weight')}
                     onChange={(event) => setPackageWeightKg(limitWeightDecimals(event.currentTarget.value))}

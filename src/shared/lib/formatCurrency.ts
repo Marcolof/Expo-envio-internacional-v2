@@ -67,15 +67,22 @@ export function formatWeightLimitKg(kilograms: number): string {
 export const WEIGHT_MAX_DECIMALS = 3
 
 /**
- * Deja en un input de peso solo dígitos y un separador decimal (punto o coma) y
- * corta lo que pase del tercer decimal. `"0.5829"` → `"0.582"`
+ * D-24 (02/12/2026): en los inputs el decimal se escribe con PUNTO (`0.021`); en el
+ * detalle se muestra con coma (`10,269 kg`, `USD 1.100,25`). Deja solo dígitos y un
+ * punto (la coma se convierte en punto) y corta lo que pase de `maxDecimals`.
+ * `"0,5829"` → `"0.582"`
  */
-export function limitWeightDecimals(value: string): string {
-  const clean = value.replace(/[^\d.,]/g, '')
-  const match = /^(\d*)([.,])?(\d*)/.exec(clean)
+export function limitDecimalInput(value: string, maxDecimals: number): string {
+  const clean = value.replace(/,/g, '.').replace(/[^\d.]/g, '')
+  const match = /^(\d*)(\.)?(\d*)/.exec(clean)
   if (match === null) return ''
   const [, whole = '', separator, decimals = ''] = match
-  return separator === undefined ? whole : `${whole}${separator}${decimals.slice(0, WEIGHT_MAX_DECIMALS)}`
+  return separator === undefined ? whole : `${whole}.${decimals.replace(/\./g, '').slice(0, maxDecimals)}`
+}
+
+/** Input de peso: punto decimal y hasta 3 decimales. `"0,5829"` → `"0.582"` */
+export function limitWeightDecimals(value: string): string {
+  return limitDecimalInput(value, WEIGHT_MAX_DECIMALS)
 }
 
 /** Medidas del paquete en centímetros. `"30 x 20 x 10 cm"` */

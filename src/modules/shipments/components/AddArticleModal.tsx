@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { enterText, useFormValidation } from '@/shared/forms/useFormValidation'
-import { formatUsd, formatWeightKg, formatWeightLimitKg, limitWeightDecimals } from '@/shared/lib/formatCurrency'
+import {
+  formatUsd,
+  formatWeightKg,
+  formatWeightLimitKg,
+  limitDecimalInput,
+  limitWeightDecimals,
+} from '@/shared/lib/formatCurrency'
+import { EXPORT_DUTY_USD } from '../rules/shipmentCost'
 import { Button } from '@/shared/ui/Button'
 import { Input } from '@/shared/ui/Input'
 import { Modal } from '@/shared/ui/Modal'
@@ -274,14 +281,14 @@ export function AddArticleModal({
                 inputMode="decimal"
                 value={unitPrice}
                 {...articleForm.field('unitPrice')}
-                onChange={(event) => setUnitPrice(event.currentTarget.value.replace(/[^\d.,]/g, ''))}
+                onChange={(event) => setUnitPrice(limitDecimalInput(event.currentTarget.value, 2))}
               />
               <Input
                 id="article-unit-weight"
                 label="Peso unitario (Kg)"
                 placeholder="Peso unitario (Kg)"
                 inputMode="decimal"
-                hint="Hasta 3 decimales. Ej.: 0,582"
+                hint="Hasta 3 decimales. Ej.: 0.582"
                 value={unitWeight}
                 {...articleForm.field('unitWeight')}
                 onChange={(event) => setUnitWeight(limitWeightDecimals(event.currentTarget.value))}
@@ -303,9 +310,9 @@ export function AddArticleModal({
               </div>
               {commercial && (
                 <div className={styles.totalRow}>
-                  {/* Regla de cálculo pendiente (Figma, justificación del modal). */}
+                  {/* USD 0,00 hasta que se defina la regla (BO-C4, D-20). */}
                   <dt>Derecho de exportación</dt>
-                  <dd>-</dd>
+                  <dd>{formatUsd(EXPORT_DUTY_USD)}</dd>
                 </div>
               )}
               <div className={styles.totalRow}>
