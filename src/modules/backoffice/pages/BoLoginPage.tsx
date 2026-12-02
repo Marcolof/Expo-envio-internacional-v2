@@ -3,8 +3,13 @@ import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import logo from '@/assets/img/correo-argentino-azul.svg'
 import { SimulationPanel } from '@/demo/SimulationPanel'
+import { getFlowOptions, useAutofillRequests } from '@/demo/flow/flowProgress'
 import { EyeIcon } from '../components/icons'
 import styles from './BoLoginPage.module.css'
+
+/** Usuario de la maqueta (ficticio, no es una credencial real). */
+const DEMO_USER = 'USUARIODEMO1'
+const DEMO_PASSWORD = 'demo1234'
 
 /**
  * Login del Backoffice (BO-INT-EXPO-000, Figma `577:12310`).
@@ -12,9 +17,21 @@ import styles from './BoLoginPage.module.css'
  */
 export function BoLoginPage() {
   const navigate = useNavigate()
-  const [user, setUser] = useState('')
-  const [password, setPassword] = useState('')
+  // Con «Completar con datos de ejemplo» prendido, el login entra completo.
+  const [user, setUser] = useState(() => (getFlowOptions().autofill ? DEMO_USER : ''))
+  const [password, setPassword] = useState(() => (getFlowOptions().autofill ? DEMO_PASSWORD : ''))
   const [showPassword, setShowPassword] = useState(false)
+
+  useAutofillRequests(
+    () => {
+      setUser(DEMO_USER)
+      setPassword(DEMO_PASSWORD)
+    },
+    () => {
+      setUser('')
+      setPassword('')
+    },
+  )
 
   const submit = (event: FormEvent) => {
     event.preventDefault()

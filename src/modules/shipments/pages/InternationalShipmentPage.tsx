@@ -22,7 +22,7 @@ import {
   DEMO_STEP_PARAM,
   getFlowOptions,
   setFlowStep,
-  useFlowOptions,
+  useAutofillRequests,
 } from '@/demo/flow/flowProgress'
 import type { FlowStepId } from '@/demo/flow/flowProgress'
 import { ScopeSwitch } from '../components/ScopeSwitch'
@@ -412,16 +412,39 @@ export function InternationalShipmentPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, setSearchParams])
 
-  /** Switch del panel: completa la pantalla actual sin cambiar de paso. */
-  const { fillRequest } = useFlowOptions()
-  const lastFill = useRef(fillRequest)
-  useEffect(() => {
-    if (fillRequest === lastFill.current) return
-    lastFill.current = fillRequest
-    setInfoModalOpen(false)
-    applyDemoData(getFlowOptions().commercial)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fillRequest])
+  /** Vuelve todos los campos del alta a su valor inicial (switch del panel apagado). */
+  const clearDemoData = () => {
+    setCommercialBlock(null)
+    setCountry('-1')
+    setCommercial(false)
+    setCategory('-1')
+    setArticles([])
+    setDeclarationAccepted(false)
+    setFrequentMeasureId('-1')
+    setLengthCm('')
+    setWidthCm('')
+    setHeightCm('')
+    setPackageWeightKg('')
+    setOriginRemitenteId('-1')
+    setOriginProvinceCode('-1')
+    setOriginBranchCode('-1')
+    setDestinatario(EMPTY_DESTINATARIO)
+    setDestinationOrderNumber('')
+    setDestinationProvince('')
+    setDestinationCity('')
+    setDestinationPostalCode('')
+    setDestinationAddressLines([''])
+    setSelectedService(null)
+  }
+
+  /** Switch del panel: completa o vacía la pantalla actual sin cambiar de paso. */
+  useAutofillRequests(
+    () => {
+      setInfoModalOpen(false)
+      applyDemoData(getFlowOptions().commercial)
+    },
+    clearDemoData,
+  )
 
   /** Bloqueos del paso 1 según Figma, en orden de prioridad. */
   const declarationBlock: DeclarationBlock | null = (() => {

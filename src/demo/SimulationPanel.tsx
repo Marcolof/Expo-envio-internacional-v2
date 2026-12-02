@@ -132,6 +132,34 @@ function GroupBlock({ group }: { readonly group: SimulationGroup }) {
 }
 
 /**
+ * Switch «Completar con datos de ejemplo»: prendido completa la pantalla visible,
+ * apagado la vacía. También define si los saltos del stepper llegan completos.
+ */
+function AutofillSwitch() {
+  const { autofill } = useFlowOptions()
+  return (
+    <label className={styles.autofill}>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={autofill}
+        className={cn(styles.autofillTrack, autofill && styles.autofillTrackOn)}
+        onClick={() => setAutofill(!autofill)}
+      >
+        <span className={styles.autofillThumb} />
+      </button>
+      <span>
+        <strong>Completar con datos de ejemplo</strong>
+        <span className={styles.autofillHint}>
+          Prendido completa los campos de esta pantalla; apagado los vacía. Los saltos del stepper respetan este
+          switch.
+        </span>
+      </span>
+    </label>
+  )
+}
+
+/**
  * Stepper del flujo: cada paso es clickeable y abre esa pantalla con los datos
  * necesarios para seguir ya cargados. «Con fines comerciales» suma Factura E (D-11).
  */
@@ -198,23 +226,7 @@ function FlowStepper() {
           </li>
         ))}
       </ol>
-      <label className={styles.autofill}>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={autofill}
-          className={cn(styles.autofillTrack, autofill && styles.autofillTrackOn)}
-          onClick={() => setAutofill(!autofill)}
-        >
-          <span className={styles.autofillThumb} />
-        </button>
-        <span>
-          <strong>Completar con datos de ejemplo</strong>
-          <span className={styles.autofillHint}>
-            Al prenderlo completa los campos de esta pantalla. Los saltos del stepper también los completan.
-          </span>
-        </span>
-      </label>
+      <AutofillSwitch />
       <p className={styles.hint}>
         {autofill
           ? 'Tocá un paso: se abre esa pantalla con los datos necesarios para avanzar.'
@@ -225,6 +237,15 @@ function FlowStepper() {
 }
 
 type PanelApp = 'micorreo' | 'backoffice'
+
+/** Estado del panel que sobrevive al cambio de layout (MiCorreo ↔ Backoffice). */
+const panelMemory = { open: false, pinned: false }
+
+/** Pantalla con la que abre cada app al tocar su tab. */
+const APP_HOME: Record<PanelApp, string> = {
+  micorreo: '/internacional',
+  backoffice: '/backoffice/login',
+}
 
 const BO_SAMPLE_TRACKING = BO_SHIPMENTS[0]?.tracking ?? ''
 
@@ -254,8 +275,16 @@ function currentBoStep(pathname: string, search: string): string | null {
 function BackofficeFlow() {
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
+  const { autofill } = useFlowOptions()
   const current = currentBoStep(pathname, search)
   const currentIndex = BO_STEPS.findIndex((step) => step.id === current)
+  /** Con el switch apagado, las búsquedas se abren vacías. */
+  const target = (step: (typeof BO_STEPS)[number]) => {
+    if (autofill) return step.to
+    if (step.id === 'cuit') return '/backoffice/envios'
+    if (step.id === 'fecha') return '/backoffice/envios?tab=fecha&desde=&hasta='
+    return step.to
+  }
 
   return (
     <>
@@ -275,7 +304,7 @@ function BackofficeFlow() {
                 )}
                 aria-current={index === currentIndex ? 'step' : undefined}
                 title={`Ir a ${step.label}`}
-                onClick={() => navigate(step.to)}
+                onClick={() => navigate(target(step))}
               >
                 <span className={styles.flowDot}>{index + 1}</span>
                 <span className={styles.flowLabel}>{step.label}</span>
@@ -283,7 +312,12 @@ function BackofficeFlow() {
             </li>
           ))}
         </ol>
-        <p className={styles.hint}>Tocá un paso: se abre esa pantalla del BO con datos de ejemplo.</p>
+        <AutofillSwitch />
+        <p className={styles.hint}>
+          {autofill
+            ? 'Tocá un paso: se abre esa pantalla del BO con datos de ejemplo.'
+            : 'Tocá un paso: se abre esa pantalla del BO con los campos vacíos.'}
+        </p>
       </section>
 
       <section className={styles.group}>
@@ -309,13 +343,23 @@ export function SimulationPanel() {
   const step = useFlowStep()
   const { changedCount, reset } = useSimulation()
   const { featureFlags, setFeatureFlag } = useActiveUser()
-  const [hoverOpen, setHoverOpen] = useState(false)
-  const [pinned, setPinned] = useState(false)
+  // MiCorreo y el Backoffice montan cada uno su panel: el estado abierto/fijo se
+  // recuerda entre montajes para que el panel siga abierto al cambiar de app.
+  const [hoverOpen, setHoverOpen] = useState(() => panelMemory.open)
+  const [pinned, setPinned] = useState(() => panelMemory.pinned)
+  useEffect(() => {
+    panelMemory.pinned = pinned
+    panelMemory.open = pinned || hoverOpen
+  }, [pinned, hoverOpen])
   const [diagramOpen, setDiagramOpen] = useState(false)
-  // Tab superior: arranca en la app de la pantalla actual y se puede cambiar a mano.
-  const area: PanelApp = pathname.startsWith('/backoffice') ? 'backoffice' : 'micorreo'
-  const [app, setApp] = useState<PanelApp>(area)
-  useEffect(() => setApp(area), [area])
+  // Tab superior: sigue a la app de la pantalla actual. Tocar el otro tab abre esa app.
+  const navigate = useNavigate()
+  const app: PanelApp = pathname.startsWith('/backoffice') ? 'backoffice' : 'micorreo'
+  const switchApp = (next: PanelApp) => {
+    if (next === app) return
+    panelMemory.open = true
+    navigate(APP_HOME[next])
+  }
   const closeTimer = useRef<number | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -411,7 +455,8 @@ export function SimulationPanel() {
                 role="tab"
                 aria-selected={app === item.id}
                 className={cn(styles.appTab, app === item.id && styles.appTabActive)}
-                onClick={() => setApp(item.id)}
+                title={app === item.id ? undefined : `Abrir ${item.label}`}
+                onClick={() => switchApp(item.id)}
               >
                 {item.label}
               </button>

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 
 /**
  * Pasos del flujo internacional para el stepper del panel de la maqueta.
@@ -75,6 +75,8 @@ interface FlowOptions {
   readonly commercial: boolean
   /** Cada pedido de «completar ahora» suma 1; las pantallas reaccionan al cambio. */
   readonly fillRequest: number
+  /** Cada pedido de «vaciar ahora» (switch apagado) suma 1. */
+  readonly clearRequest: number
 }
 
 function readAutofill(): boolean {
@@ -85,7 +87,7 @@ function readAutofill(): boolean {
   }
 }
 
-let options: FlowOptions = { autofill: readAutofill(), commercial: false, fillRequest: 0 }
+let options: FlowOptions = { autofill: readAutofill(), commercial: false, fillRequest: 0, clearRequest: 0 }
 const optionListeners = new Set<() => void>()
 
 function commitOptions(next: FlowOptions) {
@@ -99,8 +101,30 @@ export function setAutofill(value: boolean) {
   } catch {
     // Sin almacenamiento: queda en memoria.
   }
-  // Al prenderlo se completa la pantalla actual.
-  commitOptions({ ...options, autofill: value, fillRequest: value ? options.fillRequest + 1 : options.fillRequest })
+  // Al prenderlo se completa la pantalla actual; al apagarlo se vacía.
+  commitOptions({
+    ...options,
+    autofill: value,
+    fillRequest: value ? options.fillRequest + 1 : options.fillRequest,
+    clearRequest: value ? options.clearRequest : options.clearRequest + 1,
+  })
+}
+
+/**
+ * Las pantallas registran cómo completarse y cómo vaciarse; el switch del panel
+ * dispara una u otra sobre la pantalla visible. Solo reacciona a cambios
+ * posteriores al montaje (no al entrar a la pantalla).
+ */
+export function useAutofillRequests(fill: () => void, clear: () => void) {
+  const { fillRequest, clearRequest } = useFlowOptions()
+  const handlers = useRef({ fill, clear })
+  handlers.current = { fill, clear }
+  const last = useRef({ fillRequest, clearRequest })
+  useEffect(() => {
+    if (fillRequest !== last.current.fillRequest) handlers.current.fill()
+    else if (clearRequest !== last.current.clearRequest) handlers.current.clear()
+    last.current = { fillRequest, clearRequest }
+  }, [fillRequest, clearRequest])
 }
 
 export function setFlowCommercial(value: boolean) {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { cn } from '@/shared/lib/cn'
 import { PageContainer } from '@/shared/layout/PageContainer'
@@ -11,7 +11,7 @@ import { useToast } from '@/shared/ui/Toast'
 // Simulación de la maqueta (Zonos, ARCA). No forma parte del producto.
 import { useSimulated } from '@/demo/simulation'
 import { enterText, useFormValidation } from '@/shared/forms/useFormValidation'
-import { DEMO_STEP_PARAM, getFlowOptions, setFlowStep, useFlowOptions } from '@/demo/flow/flowProgress'
+import { DEMO_STEP_PARAM, getFlowOptions, setFlowStep, useAutofillRequests } from '@/demo/flow/flowProgress'
 import internacionalIcon from '@/assets/icons/internacional.svg'
 import { MercadoPagoCheckout, SecurityCheckModal } from '../components/manage/PaymentSimulation'
 import {
@@ -237,17 +237,21 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   const [paidBanner, setPaidBanner] = useState<PaidBanner>('ok')
   const [invoice, setInvoice] = useState(isDemo ? '0001-00012345' : '')
 
-  /** Switch del panel: completa el ID de declaración y la factura E de ejemplo. */
-  const { fillRequest } = useFlowOptions()
-  const lastFill = useRef(fillRequest)
-  useEffect(() => {
-    if (fillRequest === lastFill.current) return
-    lastFill.current = fillRequest
-    setZonosId('ZN7K2P9Q4R1XA')
-    setZonosError(null)
-    setInvoice('0001-00012345')
-    setInvoiceError(null)
-  }, [fillRequest])
+  /** Switch del panel: completa o vacía el ID de declaración y la factura E de ejemplo. */
+  useAutofillRequests(
+    () => {
+      setZonosId('ZN7K2P9Q4R1XA')
+      setZonosError(null)
+      setInvoice('0001-00012345')
+      setInvoiceError(null)
+    },
+    () => {
+      setZonosId('')
+      setZonosError(null)
+      setInvoice('')
+      setInvoiceError(null)
+    },
+  )
   const [invoiceError, setInvoiceError] = useState<InvoiceError | null>(null)
   const [labelModalOpen, setLabelModalOpen] = useState(false)
   // Regla FV v0.2: campos de formularios cortos (CTA deshabilitado con el campo vacío, FV-06);

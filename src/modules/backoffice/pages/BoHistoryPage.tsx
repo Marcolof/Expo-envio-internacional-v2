@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useAutofillRequests } from '@/demo/flow/flowProgress'
 import { cn } from '@/shared/lib/cn'
 import {
+  BO_DEMO_CUIT,
   BO_DEMO_RANGE,
   BO_STATUS_LABELS,
   formatKg,
@@ -35,15 +37,24 @@ export function BoHistoryPage() {
   const [params, setParams] = useSearchParams()
   const tab: SearchTab = params.get('tab') === 'fecha' ? 'fecha' : 'cuit'
   const query = params.get('q') ?? ''
+  // Sin parámetro, el rango arranca con el de ejemplo; vacío (`desde=`) es un campo borrado.
   const from = params.get('desde') ?? BO_DEMO_RANGE.from
   const to = params.get('hasta') ?? BO_DEMO_RANGE.to
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
 
-  const update = (next: Record<string, string>) => {
+  /** `null` saca el parámetro de la URL. */
+  const update = (next: Record<string, string | null>) => {
     const merged = new URLSearchParams(params)
-    Object.entries(next).forEach(([key, value]) => (value === '' ? merged.delete(key) : merged.set(key, value)))
+    Object.entries(next).forEach(([key, value]) => (value === null ? merged.delete(key) : merged.set(key, value)))
     setParams(merged, { replace: true })
   }
+
+  /** Switch «Completar con datos de ejemplo» del panel: completa o vacía la búsqueda visible. */
+  useAutofillRequests(
+    () =>
+      update(tab === 'cuit' ? { q: BO_DEMO_CUIT } : { desde: BO_DEMO_RANGE.from, hasta: BO_DEMO_RANGE.to }),
+    () => update(tab === 'cuit' ? { q: null } : { desde: '', hasta: '' }),
+  )
 
   const rows = useMemo(
     () => (tab === 'cuit' ? searchByCuit(query) : searchByDate(from, to)),
@@ -88,8 +99,8 @@ export function BoHistoryPage() {
             onClick={() =>
               update(
                 item.id === 'fecha'
-                  ? { tab: 'fecha', desde: from, hasta: to, q: '' }
-                  : { tab: '', desde: '', hasta: '' },
+                  ? { tab: 'fecha', desde: from, hasta: to, q: null }
+                  : { tab: null, desde: null, hasta: null },
               )
             }
           >
@@ -111,7 +122,7 @@ export function BoHistoryPage() {
               onChange={(event) => update({ q: event.currentTarget.value })}
             />
           </label>
-          <button type="button" className={styles.clear} onClick={() => update({ q: '' })}>
+          <button type="button" className={styles.clear} onClick={() => update({ q: null })}>
             Limpiar
           </button>
         </div>
