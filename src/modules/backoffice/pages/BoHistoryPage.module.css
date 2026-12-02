@@ -1,0 +1,334 @@
+/* Histórico de envíos — BO-INT-EXPO-107. Colores del DS: texto #191919,
+ * etiquetas #7c7c7c, bordes #e5e7eb (Stroke/color-stroke-default). */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.titleBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.title {
+  color: var(--correo-near-black);
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-semibold);
+}
+
+.subtitle {
+  color: var(--correo-near-black);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+/* --- Tabs ------------------------------------------------------------------- */
+
+.tabs {
+  display: flex;
+  align-self: flex-start;
+  max-width: 100%;
+  overflow-x: auto;
+  border-bottom: 2px solid var(--color-brand);
+}
+
+.tab {
+  padding: var(--space-3) var(--space-4);
+  border: none;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: none;
+  color: var(--correo-blue);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tabActive {
+  background-color: var(--color-brand);
+}
+
+/* --- Buscador --------------------------------------------------------------- */
+
+.searchRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.search {
+  display: flex;
+  flex: 0 1 683px;
+  align-items: center;
+  gap: var(--space-2);
+  height: 48px;
+  padding: 0 var(--space-4);
+  border: var(--border-width-thin) solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-raised);
+  color: #7c7c7c;
+}
+
+.search:focus-within {
+  border-color: var(--border-focus);
+}
+
+.searchInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  background: none;
+  color: var(--correo-near-black);
+  font-size: var(--font-size-base);
+  outline: none;
+}
+
+/* El foco se marca en el contenedor (borde azul), no en el input. */
+.searchInput:focus-visible,
+.dateInput:focus-visible {
+  outline: none;
+}
+
+.dateField:focus-within {
+  border-color: var(--border-focus);
+}
+
+.searchInput::placeholder {
+  color: #9b9b9b;
+}
+
+.clear {
+  border: none;
+  background: none;
+  color: #2563eb;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+/* --- Rango de fechas -------------------------------------------------------- */
+
+.dateRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-4);
+}
+
+.dateField {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 48px;
+  padding: 0 var(--space-3);
+  border: var(--border-width-thin) solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-raised);
+  color: var(--correo-near-black);
+}
+
+.legend {
+  position: absolute;
+  top: -9px;
+  left: 8px;
+  padding: 0 4px;
+  background-color: var(--surface-page);
+  color: var(--correo-grey-700);
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+}
+
+.dateInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  background: none;
+  color: var(--correo-near-black);
+  font-size: var(--font-size-base);
+  outline: none;
+}
+
+/* El selector nativo cubre todo el campo; el chevron es solo visual. */
+.dateInput::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.dateChevron {
+  display: inline-flex;
+  color: var(--correo-grey-700);
+  pointer-events: none;
+}
+
+/* --- Tabla ------------------------------------------------------------------ */
+
+.card {
+  border: var(--border-width-thin) solid #e5e7eb;
+  border-radius: 8px;
+  background-color: var(--surface-raised);
+  overflow: hidden;
+}
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  min-width: 1080px;
+  border-collapse: collapse;
+}
+
+.table th {
+  padding: var(--space-4);
+  background-color: var(--grey-050);
+  color: #7c7c7c;
+  font-size: 10px;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.02em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.table td {
+  padding: var(--space-4);
+  border-top: var(--border-width-thin) solid #e5e7eb;
+  color: #7c7c7c;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  vertical-align: middle;
+}
+
+.checkCell {
+  width: 40px;
+  padding-right: 0 !important;
+}
+
+.checkCell input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--correo-blue);
+  cursor: pointer;
+}
+
+.row {
+  cursor: pointer;
+}
+
+.row:hover td {
+  background-color: #fffbea;
+}
+
+.strong,
+.dark {
+  display: block;
+  color: var(--correo-near-black);
+}
+
+.strong {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.sub {
+  display: block;
+  margin-top: 2px;
+}
+
+.service {
+  max-width: 120px;
+}
+
+.rowLink {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.rowLink:hover {
+  color: var(--correo-blue);
+  text-decoration: underline;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--green-700);
+  font-weight: var(--font-weight-semibold);
+}
+
+.status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background-color: currentColor;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-12) var(--space-4);
+  border-top: var(--border-width-thin) solid #e5e7eb;
+  color: #9b9b9b;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
+}
+
+/* --- Paginador -------------------------------------------------------------- */
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-6);
+  border-top: var(--border-width-thin) solid #e5e7eb;
+  color: var(--correo-grey-700);
+  font-size: var(--font-size-xs);
+}
+
+.pagerRight {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.pageSize {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width-thin) solid var(--border-default);
+  border-radius: var(--radius-xs);
+  background-color: var(--grey-100);
+  color: var(--correo-near-black);
+}
+
+.pageButton {
+  display: inline-flex;
+  border: none;
+  background: none;
+  color: var(--correo-near-black);
+  cursor: pointer;
+}
+
+.pageButton:disabled {
+  cursor: default;
+}

@@ -155,6 +155,35 @@
   background-color: var(--color-brand);
 }
 
+/* --- Tabs de aplicación (MiCorreo / Backoffice) ---------------------------- */
+
+.appTabs {
+  display: flex;
+  padding: 0 var(--space-4);
+  border-bottom: var(--border-width-thin) solid var(--border-subtle);
+}
+
+.appTab {
+  flex: 1 1 0;
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.appTab:hover {
+  color: var(--correo-blue);
+}
+
+.appTabActive {
+  border-bottom-color: var(--color-brand);
+  color: var(--correo-blue);
+}
+
 .changedBar {
   display: flex;
   align-items: center;

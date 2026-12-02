@@ -8,6 +8,7 @@ import {
   ManageShipmentPage,
   NewShipmentPage,
 } from '@/modules/shipments'
+import { BackofficeShell, BoHistoryPage, BoLoginPage, BoShipmentDetailPage } from '@/modules/backoffice'
 import { AppShell } from './AppShell'
 
 /**
@@ -19,12 +20,22 @@ import { AppShell } from './AppShell'
  *   `/internacional/envios`    → Mis envíos internacional (Figma 15876:37121).
  *   `/internacional/envios/:id/gestionar` → Gestionar: Tributos · Pago · Factura E y Éxito.
  *   `/rotulo/:id`              → rótulo en pestaña nueva, sin layout (D-04).
+ *   `/backoffice/login`        → Backoffice internacional: login (BO-INT-EXPO-000).
+ *   `/backoffice/envios`       → Histórico de envíos Expo (BO-INT-EXPO-107).
+ *   `/backoffice/envios/:tracking` → Detalle del envío en el BO.
  * Cualquier otra URL vuelve al alta nacional.
  */
 export function AppRouter() {
   return (
     <Routes>
       <Route path="rotulo/:id" element={<LabelPreviewPage />} />
+      <Route path="backoffice/login" element={<BoLoginPage />} />
+      <Route path="backoffice" element={<BackofficeShell />}>
+        <Route index element={<Navigate to="/backoffice/login" replace />} />
+        <Route path="envios" element={<BoHistoryPage />} />
+        <Route path="envios/:tracking" element={<BoShipmentDetailPage />} />
+        <Route path="*" element={<Navigate to="/backoffice/envios" replace />} />
+      </Route>
       <Route element={<AppShell />}>
         <Route index element={<NewShipmentPage />} />
         <Route path="internacional" element={<InternationalShipmentPage />} />

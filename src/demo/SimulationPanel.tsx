@@ -8,6 +8,7 @@ import { useActiveUser } from '@/core/session/activeUser'
 import { FlowDiagramOverlay } from '@/devtools/flow-diagram/FlowDiagramOverlay'
 import { cn } from '@/shared/lib/cn'
 import { createDemoShipment } from '@/modules/shipments/store/internationalShipments'
+import { BO_DEMO_CUIT, BO_DEMO_RANGE, BO_SHIPMENTS } from '@/modules/backoffice/data/boShipments'
 import {
   ALTA_STEPS,
   DEMO_COMMERCIAL_PARAM,
@@ -223,6 +224,79 @@ function FlowStepper() {
   )
 }
 
+type PanelApp = 'micorreo' | 'backoffice'
+
+const BO_SAMPLE_TRACKING = BO_SHIPMENTS[0]?.tracking ?? ''
+
+/** Pantallas del Backoffice (Figma BO Impo-Expo, sección `572:11918`). */
+const BO_STEPS = [
+  { id: 'login', label: 'Login', to: '/backoffice/login' },
+  { id: 'vacio', label: 'Histórico sin búsqueda', to: '/backoffice/envios' },
+  { id: 'cuit', label: 'Búsqueda por CUIT/CUIL', to: `/backoffice/envios?q=${BO_DEMO_CUIT}` },
+  {
+    id: 'fecha',
+    label: 'Búsqueda por fecha',
+    to: `/backoffice/envios?tab=fecha&desde=${BO_DEMO_RANGE.from}&hasta=${BO_DEMO_RANGE.to}`,
+  },
+  { id: 'detalle', label: 'Detalle del envío', to: `/backoffice/envios/${BO_SAMPLE_TRACKING}` },
+] as const
+
+function currentBoStep(pathname: string, search: string): string | null {
+  if (pathname === '/backoffice/login') return 'login'
+  if (pathname.startsWith('/backoffice/envios/')) return 'detalle'
+  if (pathname !== '/backoffice/envios') return null
+  const params = new URLSearchParams(search)
+  if (params.get('tab') === 'fecha') return 'fecha'
+  return (params.get('q') ?? '') === '' ? 'vacio' : 'cuit'
+}
+
+/** Recorrido del Backoffice: cada paso abre esa pantalla con datos de ejemplo. */
+function BackofficeFlow() {
+  const navigate = useNavigate()
+  const { pathname, search } = useLocation()
+  const current = currentBoStep(pathname, search)
+  const currentIndex = BO_STEPS.findIndex((step) => step.id === current)
+
+  return (
+    <>
+      <section className={styles.flow} aria-label="Recorrer el backoffice">
+        <div className={styles.flowHeader}>
+          <h3 className={styles.flowTitle}>Recorrer el backoffice</h3>
+        </div>
+        <ol className={styles.flowSteps}>
+          {BO_STEPS.map((step, index) => (
+            <li key={step.id}>
+              <button
+                type="button"
+                className={cn(
+                  styles.flowStep,
+                  index < currentIndex && styles.flowStepDone,
+                  index === currentIndex && styles.flowStepCurrent,
+                )}
+                aria-current={index === currentIndex ? 'step' : undefined}
+                title={`Ir a ${step.label}`}
+                onClick={() => navigate(step.to)}
+              >
+                <span className={styles.flowDot}>{index + 1}</span>
+                <span className={styles.flowLabel}>{step.label}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+        <p className={styles.hint}>Tocá un paso: se abre esa pantalla del BO con datos de ejemplo.</p>
+      </section>
+
+      <section className={styles.group}>
+        <h3 className={styles.groupTitle}>Datos de ejemplo</h3>
+        <p className={styles.hint}>
+          CUIT/CUIL con envíos: {Array.from(new Set(BO_SHIPMENTS.map((s) => s.sender.cuit))).join(' · ')}. Todos los
+          envíos son de noviembre de 2026. El login entra con cualquier usuario.
+        </p>
+      </section>
+    </>
+  )
+}
+
 /**
  * Panel de la maqueta — esquina inferior izquierda (espejado del `ChatBubble`).
  *
@@ -238,6 +312,10 @@ export function SimulationPanel() {
   const [hoverOpen, setHoverOpen] = useState(false)
   const [pinned, setPinned] = useState(false)
   const [diagramOpen, setDiagramOpen] = useState(false)
+  // Tab superior: arranca en la app de la pantalla actual y se puede cambiar a mano.
+  const area: PanelApp = pathname.startsWith('/backoffice') ? 'backoffice' : 'micorreo'
+  const [app, setApp] = useState<PanelApp>(area)
+  useEffect(() => setApp(area), [area])
   const closeTimer = useRef<number | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -320,6 +398,32 @@ export function SimulationPanel() {
             </button>
           </header>
 
+          <div className={styles.appTabs} role="tablist" aria-label="Aplicación">
+            {(
+              [
+                { id: 'micorreo', label: 'MiCorreo' },
+                { id: 'backoffice', label: 'Backoffice' },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={app === item.id}
+                className={cn(styles.appTab, app === item.id && styles.appTabActive)}
+                onClick={() => setApp(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          {app === 'backoffice' ? (
+            <div className={styles.body}>
+              <BackofficeFlow />
+            </div>
+          ) : (
+            <>
           {changedCount > 0 && (
             <div className={styles.changedBar}>
               <span>
@@ -376,6 +480,8 @@ export function SimulationPanel() {
               Ver flujo de navegación
             </button>
           </footer>
+            </>
+          )}
         </div>
       )}
 
