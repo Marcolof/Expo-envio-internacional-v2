@@ -1,11 +1,7 @@
 import { useMemo } from 'react'
-import {
-  shipmentCost,
-  shipmentDetails,
-  useInternationalShipments,
-} from '@/modules/shipments/store/internationalShipments'
+import { shipmentDetails, useInternationalShipments } from '@/modules/shipments/store/internationalShipments'
 import type { InternationalShipmentRow } from '@/modules/shipments/store/internationalShipments'
-import { EXCHANGE_RATE_ARS_PER_USD } from '@/modules/shipments/rules/shipmentCost'
+import { computeShipmentCost, EXCHANGE_RATE_ARS_PER_USD } from '@/modules/shipments/rules/shipmentCost'
 
 /**
  * Datos del Backoffice internacional (BO-INT-EXPO-107).
@@ -83,17 +79,52 @@ export interface BoShipment {
   readonly zonos: { readonly id: string; readonly expired: boolean }
   /** null = no requiere (sin fines comerciales). */
   readonly invoiceE: { readonly number: string | null; readonly amountUsd: number } | null
+  /** Fecha de la factura SAP (`dd/mm/aaaa`): la del registro del envío. */
+  readonly sapInvoiceDate: string
+  /**
+   * Costos del BO (03/12/2026), con las columnas de la tabla del BO de Figma:
+   * servicio postal, tasa de gestión, derecho de exportación, costo de no
+   * representación, cotización USD (BCRA), IVA 21 % y total. No muestra los
+   * tributos ARCA (pregunta abierta BO-C1).
+   */
   readonly costs: {
     readonly postal: number
-    /** null = exento. */
-    readonly arca: number | null
-    readonly representation: number
+    readonly managementFee: number
+    readonly exportDutyUsd: number
+    /** Solo se cobra si el cliente elige no ser representado ante Aduana. */
+    readonly noRepresentation: number
+    readonly usdRate: number
+    readonly vat: number
     readonly total: number
   }
 }
 
-/** Tipo de cambio de ejemplo de Mi Correo (D-12). El BO de Figma usaba 1.520 «BNA». */
+/** Tipo de cambio de ejemplo de Mi Correo (D-12), mostrado como «Cotización USD (BCRA)». */
 export const BO_USD_RATE = EXCHANGE_RATE_ARS_PER_USD
+
+/** Tasa de gestión de ejemplo, la de la tabla del BO de Figma (regla pendiente, BO-C2). */
+const MANAGEMENT_FEE = 2.7
+/** IVA sobre la tasa de gestión (supuesto BO-C3). */
+const VAT_RATE = 0.21
+/** Derecho de exportación: USD 0,00 en todos los casos (decisión del usuario, 02/12/2026). */
+const EXPORT_DUTY_USD = 0
+
+const round2 = (value: number) => Math.round(value * 100) / 100
+const round3 = (value: number) => Math.round(value * 1000) / 1000
+
+function boCosts(postal: number, noRepresentation: number): BoShipment['costs'] {
+  const vat = round2(MANAGEMENT_FEE * VAT_RATE)
+  const duty = EXPORT_DUTY_USD * BO_USD_RATE
+  return {
+    postal,
+    managementFee: MANAGEMENT_FEE,
+    exportDutyUsd: EXPORT_DUTY_USD,
+    noRepresentation,
+    usdRate: BO_USD_RATE,
+    vat,
+    total: round2(postal + MANAGEMENT_FEE + duty + noRepresentation + vat),
+  }
+}
 
 /** Cuenta de ejemplo del prototipo (la misma de Mi Correo). */
 const SENDER_ACCOUNT = {
@@ -183,12 +214,31 @@ function boStatus(row: InternationalShipmentRow): BoStatus {
 
 /** Arma la vista del BO de un envío pagado de Mis envíos. */
 export function toBoShipment(row: InternationalShipmentRow): BoShipment {
-  const details = shipmentDetails(row)
-  const cost = shipmentCost(row)
+  const full = shipmentDetails(row)
+  /*
+   * BO con 1 solo artículo por envío (03/12/2026, pedido del usuario, igual que el
+   * Figma del BO). Mi Correo sigue con sus 3 artículos: el recorte es solo del BO.
+   * El peso del paquete pasa a ser el del artículo (sin embalaje, supuesto) y el
+   * costo se recalcula con ese peso.
+   */
+  const articles = full.articles.slice(0, 1)
+  const weightKg = round3(articles.reduce((sum, a) => sum + a.quantity * a.unitWeightKg, 0))
+  const declaredUsd = articles.reduce((sum, a) => sum + a.quantity * a.unitPriceUsd, 0)
+  const details = { ...full, articles, weightKg }
+  const base = computeShipmentCost({
+    service: details.service,
+    weightKg,
+    measures: details.measures,
+    commercial: row.commercial,
+    declaredValueUsd: declaredUsd,
+    customsRepresentation: details.customsRepresentation,
+  })
+  const cost = { ...base, postalPrice: base.postalPrice + (row.quoteIncreaseArs ?? 0) }
+  /** Peso aforado: el mayor entre el real y el volumétrico (como en el Figma del BO). */
+  const chargeableKg = round3(Math.max(weightKg, base.volumetricKg ?? 0))
   const country = row.destination.split(' - ')[0] ?? ''
   const city = row.destination.split(' - ')[1] ?? '-'
   const known = DESTINATIONS[country]
-  const declaredUsd = details.articles.reduce((sum, a) => sum + a.quantity * a.unitPriceUsd, 0)
   return {
     id: row.id,
     tracking: row.tracking ?? '-',
@@ -212,17 +262,13 @@ export function toBoShipment(row: InternationalShipmentRow): BoShipment {
       unitWeightKg: a.unitWeightKg,
       unitValueUsd: a.unitPriceUsd,
     })),
-    parcel: { measures: details.measures, weightKg: details.weightKg, chargeableKg: cost.chargeKg },
+    parcel: { measures: details.measures, weightKg: details.weightKg, chargeableKg },
     destination: known?.destination ?? { country, region: '-', state: '-', city, zip: '-', address: '-' },
     recipient: known?.recipient ?? { name: row.recipient, company: '-', phone: '-', email: '-', taxId: '-' },
     zonos: { id: row.zonosId ?? '-', expired: row.status === 'CADUCADO' },
     invoiceE: row.commercial ? { number: row.invoiceE ?? null, amountUsd: declaredUsd } : null,
-    costs: {
-      postal: cost.postalPrice,
-      arca: cost.arcaTax,
-      representation: cost.representationCost,
-      total: cost.total,
-    },
+    sapInvoiceDate: row.date,
+    costs: boCosts(cost.postalPrice, cost.representationCost),
   }
 }
 

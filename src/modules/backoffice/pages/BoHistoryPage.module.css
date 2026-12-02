@@ -180,10 +180,35 @@
   overflow-x: auto;
 }
 
+/* 16 columnas: la tabla toma su ancho natural y scrollea en horizontal. */
 .table {
-  width: 100%;
-  min-width: 1080px;
-  border-collapse: collapse;
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+/* Montos alineados a la derecha (Figma `601:15902`). */
+.amount {
+  text-align: right !important;
+  white-space: nowrap;
+}
+
+/* «Total» fijo a la derecha; el resto de las columnas scrollea por debajo (Figma `2046:15491`). */
+.sticky {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  border-left: var(--border-width-thin) solid #e5e7eb;
+  background-color: var(--surface-raised);
+}
+
+.table th.sticky {
+  background-color: var(--grey-050);
+}
+
+.total {
+  color: var(--correo-near-black) !important;
 }
 
 .table th {
@@ -205,6 +230,7 @@
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   vertical-align: middle;
+  white-space: nowrap;
 }
 
 .checkCell {
@@ -246,7 +272,8 @@
 }
 
 .service {
-  max-width: 120px;
+  min-width: 140px;
+  white-space: normal !important;
 }
 
 .rowLink {

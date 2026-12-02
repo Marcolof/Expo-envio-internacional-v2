@@ -40,11 +40,6 @@ function Pill({ tone, children }: { readonly tone: BoTone | 'neutral'; readonly 
   return <span className={cn(styles.pill, styles[`pill_${tone}`])}>{children}</span>
 }
 
-/** Valor pendiente de regla o decisión (mapa de datos §4). */
-function ToDefine({ children = 'A definir' }: { readonly children?: ReactNode }) {
-  return <span className={styles.toDefine}>{children}</span>
-}
-
 /**
  * Detalle del envío (BO-INT-EXPO-107, Figma `577:12080`). Solo lectura.
  * Muestra lo que el cliente cargó y gestionó en Mi Correo (mismo envío de Mis
@@ -154,9 +149,7 @@ export function BoShipmentDetailPage() {
                   <Field label="Total">{formatUsd(item.unitValueUsd * item.quantity)}</Field>
                 </div>
                 <div className={styles.divided}>
-                  <Field label="Derecho de exportación">
-                    {shipment.commercial ? <ToDefine /> : 'No corresponde'}
-                  </Field>
+                  <Field label="Derecho de exportación">{formatUsd(shipment.costs.exportDutyUsd)}</Field>
                 </div>
               </div>
             ))}
@@ -272,55 +265,53 @@ export function BoShipmentDetailPage() {
           </Card>
 
           <Card title="Derecho de exportación">
-            {shipment.commercial ? (
-              <>
-                <div className={styles.grid}>
-                  <Field label="Importe en USD">
-                    <ToDefine />
-                  </Field>
-                  <Field label="Importe en pesos">
-                    <ToDefine />
-                  </Field>
-                </div>
-                <div className={styles.divided}>
-                  <p className={styles.rate}>
-                    Cotización de ejemplo: USD 1 = {formatArs(BO_USD_RATE)} (la misma de Mi Correo)
-                  </p>
-                  <p className={styles.note}>
-                    Falta la regla de cálculo y definir si se cobra con el envío. Mi Correo hoy no lo muestra en
-                    Gestionar ni lo suma al total.
-                  </p>
-                </div>
-              </>
-            ) : (
-              <p className={styles.noteFlat}>No corresponde a envíos sin fines comerciales (a confirmar).</p>
-            )}
+            <div className={styles.grid}>
+              <Field label="Importe en USD">{formatUsd(shipment.costs.exportDutyUsd)}</Field>
+              <Field label="Importe en pesos">
+                {formatArs(shipment.costs.exportDutyUsd * shipment.costs.usdRate)}
+              </Field>
+            </div>
+            <div className={styles.divided}>
+              <Field label="Total derecho de exportación">
+                {formatUsd(shipment.costs.exportDutyUsd)} - {formatArs(shipment.costs.exportDutyUsd * shipment.costs.usdRate)}
+              </Field>
+              <p className={styles.note}>
+                {shipment.commercial
+                  ? `Valor provisorio: USD 0,00 hasta que se defina la regla de cálculo. Cotización de ejemplo: USD 1 = ${formatArs(BO_USD_RATE)} (la de Mi Correo).`
+                  : 'Los envíos sin fines comerciales no pagan derecho de exportación (a confirmar con el cliente).'}
+              </p>
+            </div>
           </Card>
 
           <Card title="Detalle de costos">
-            <dl className={styles.costs}>
+            <div className={styles.grid3}>
+              <Field label="N.° factura SAP">{shipment.sapInvoice}</Field>
+              <Field label="Fecha factura">{shipment.sapInvoiceDate}</Field>
+              <Field label="Cotización USD (BCRA)">{formatArs(shipment.costs.usdRate)}</Field>
+            </div>
+            <dl className={cn(styles.costs, styles.divided)}>
               <div>
                 <dt>Servicio postal</dt>
                 <dd>{formatArs(shipment.costs.postal)}</dd>
               </div>
               <div>
-                <dt>Tributos nacionales (ARCA)</dt>
-                <dd>{shipment.costs.arca === null ? 'Exento' : formatArs(shipment.costs.arca)}</dd>
+                <dt>Tasa de gestión</dt>
+                <dd>{formatArs(shipment.costs.managementFee)}</dd>
               </div>
               <div>
-                <dt>Representación ante Aduana</dt>
-                <dd>{shipment.costs.representation === 0 ? 'Sin costo' : formatArs(shipment.costs.representation)}</dd>
+                <dt>Derecho de exportación</dt>
+                <dd>{formatUsd(shipment.costs.exportDutyUsd)}</dd>
               </div>
-              {shipment.commercial && (
-                <div>
-                  <dt>Derecho de exportación</dt>
-                  <dd>
-                    <ToDefine>A definir · no incluido</ToDefine>
-                  </dd>
-                </div>
-              )}
+              <div>
+                <dt>Costo de no representación</dt>
+                <dd>{formatArs(shipment.costs.noRepresentation)}</dd>
+              </div>
+              <div>
+                <dt>IVA 21%</dt>
+                <dd>{formatArs(shipment.costs.vat)}</dd>
+              </div>
               <div className={styles.costsTotal}>
-                <dt>Total pagado</dt>
+                <dt>Total</dt>
                 <dd>{formatArs(shipment.costs.total)}</dd>
               </div>
             </dl>

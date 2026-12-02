@@ -5,8 +5,8 @@ import { cn } from '@/shared/lib/cn'
 import {
   BO_DEMO_CUIT,
   BO_DEMO_RANGE,
-  BO_STATUS,
-  formatKg,
+  formatArs,
+  formatUsd,
   searchByCuit,
   searchByDate,
   splitDateTime,
@@ -25,7 +25,27 @@ import styles from './BoHistoryPage.module.css'
 
 type SearchTab = 'cuit' | 'fecha'
 
-const COLUMNS = ['Remitente', 'Tracking', 'DJEN', 'LMAN', 'Registrado', 'Servicio', 'Peso', 'Estado', 'Factura SAP']
+/**
+ * Columnas de «Tabla envíos BO» (Figma `2019:12458`, 03/12/2026). Los montos van
+ * alineados a la derecha y «Total» queda fijo a la derecha mientras el resto scrollea.
+ */
+const COLUMNS: readonly { readonly label: string; readonly amount?: boolean }[] = [
+  { label: 'Remitente' },
+  { label: 'N.° cliente SAP' },
+  { label: 'Tracking' },
+  { label: 'DJEN' },
+  { label: 'LMAN' },
+  { label: 'Registrado' },
+  { label: 'Servicio' },
+  { label: 'N.° factura SAP' },
+  { label: 'Fecha factura' },
+  { label: 'Servicio postal', amount: true },
+  { label: 'Tasa de gestión', amount: true },
+  { label: 'Derecho de exportación', amount: true },
+  { label: 'Costo de no representación', amount: true },
+  { label: 'Cotización USD (BCRA)', amount: true },
+  { label: 'IVA 21%', amount: true },
+]
 
 /**
  * Histórico de envíos (BO-INT-EXPO-107, Figma `577:11979`, `577:11921`, `577:12022`).
@@ -168,8 +188,11 @@ export function BoHistoryPage() {
                   />
                 </th>
                 {COLUMNS.map((column) => (
-                  <th key={column}>{column}</th>
+                  <th key={column.label} className={cn(column.amount && styles.amount)}>
+                    {column.label}
+                  </th>
                 ))}
+                <th className={cn(styles.amount, styles.sticky)}>Total</th>
               </tr>
             </thead>
             <tbody>
@@ -189,6 +212,7 @@ export function BoHistoryPage() {
                       <span className={styles.strong}>{row.sender.name}</span>
                       <span className={styles.sub}>{row.sender.cuit}</span>
                     </td>
+                    <td>{row.sender.sapClient}</td>
                     <td>
                       <button
                         type="button"
@@ -208,13 +232,15 @@ export function BoHistoryPage() {
                       <span className={styles.sub}>{time}</span>
                     </td>
                     <td className={styles.service}>{row.service}</td>
-                    <td>{formatKg(row.weightKg)}</td>
-                    <td>
-                      <span className={cn(styles.status, styles[`status_${BO_STATUS[row.status].tone}`])}>
-                        {BO_STATUS[row.status].label}
-                      </span>
-                    </td>
                     <td>{row.sapInvoice}</td>
+                    <td>{row.sapInvoiceDate}</td>
+                    <td className={styles.amount}>{formatArs(row.costs.postal)}</td>
+                    <td className={styles.amount}>{formatArs(row.costs.managementFee)}</td>
+                    <td className={styles.amount}>{formatUsd(row.costs.exportDutyUsd)}</td>
+                    <td className={styles.amount}>{formatArs(row.costs.noRepresentation)}</td>
+                    <td className={styles.amount}>{formatArs(row.costs.usdRate)}</td>
+                    <td className={styles.amount}>{formatArs(row.costs.vat)}</td>
+                    <td className={cn(styles.amount, styles.sticky, styles.total)}>{formatArs(row.costs.total)}</td>
                   </tr>
                 )
               })}
