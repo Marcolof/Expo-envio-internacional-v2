@@ -305,6 +305,21 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
     )
   }, [view])
   const currentStep = view === 'TRIBUTOS' ? 0 : view === 'FACTURA' ? 2 : 1
+  /**
+   * D-21 (02/12/2026): el stepper es clicable. Se puede volver a cualquier paso
+   * anterior y avanzar solo a los pasos ya habilitados: Pago cuando Tributos está
+   * hecho (ID registrado) o el envío ya está pago; Factura E cuando está pago.
+   */
+  const tributosDone = row.paid || row.status === 'PREPAGADO_ZONOS'
+  const invoiceDone = row.commercial && row.status === 'LISTO'
+  const stepDone = [tributosDone, row.paid, invoiceDone]
+  const canSelectStep = (index: number) => (index === 0 ? true : index === 1 ? tributosDone : row.paid)
+  const selectStep = (index: number) => {
+    setPayPhase(null)
+    if (index === 0) return setView('TRIBUTOS')
+    if (index === 1) return setView(row.paid ? 'PAGADO' : 'PAGO')
+    setView('FACTURA')
+  }
 
   const finish = () => {
     // Panel de la maqueta: el servicio que confirma el envío puede fallar (Figma 16260:39931).
@@ -483,7 +498,16 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
 
         <div className={styles.main}>
           {/* «Stepper gestionar» (Figma 15947:35918): 834 de ancho, 80 de alto, a la altura del Resumen. */}
-          {steps.length > 0 && <StepFlow steps={steps} current={currentStep} label="Pasos de Gestionar" />}
+          {steps.length > 0 && (
+            <StepFlow
+              steps={steps}
+              current={currentStep}
+              label="Pasos de Gestionar"
+              completed={stepDone}
+              canSelect={canSelectStep}
+              onSelect={selectStep}
+            />
+          )}
 
           {view === 'TRIBUTOS' && (
             <section className={styles.section}>

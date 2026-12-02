@@ -19,15 +19,13 @@ export interface StepNodeProps {
   readonly label: string
   readonly status: StepStatus
   readonly className?: string
+  /** Si está, el paso es un botón para ir a ese paso (D-21). */
+  readonly onSelect?: () => void
 }
 
-export function StepNode({ label, status, className }: StepNodeProps) {
-  return (
-    <div
-      className={cn(styles.node, className)}
-      role="listitem"
-      aria-current={status === 'en curso' ? 'step' : undefined}
-    >
+export function StepNode({ label, status, className, onSelect }: StepNodeProps) {
+  const content = (
+    <>
       <span className={styles.marker} aria-hidden="true">
         {status === 'incompleto' && <span className={styles.ringPending} />}
         {status === 'en curso' && (
@@ -44,6 +42,21 @@ export function StepNode({ label, status, className }: StepNodeProps) {
           {status === 'completado' ? ' (completado)' : status === 'en curso' ? ' (en curso)' : ''}
         </span>
       </span>
+    </>
+  )
+  return (
+    <div
+      className={cn(styles.node, className)}
+      role="listitem"
+      aria-current={status === 'en curso' ? 'step' : undefined}
+    >
+      {onSelect ? (
+        <button type="button" className={styles.nodeButton} onClick={onSelect} aria-label={`Ir al paso ${label}`}>
+          {content}
+        </button>
+      ) : (
+        content
+      )}
     </div>
   )
 }
@@ -60,18 +73,36 @@ export interface StepFlowProps {
   /** Sin márgenes del contenedor (para usarlo dentro de otra tarjeta con su propio padding). */
   readonly bare?: boolean
   readonly className?: string
+  /** Pasos ya cumplidos aunque estén después del actual (p. ej. volver a Tributos con el envío pagado). */
+  readonly completed?: readonly boolean[]
+  /** Pasos a los que se puede ir. Si se pasa, esos pasos (salvo el actual) son clicables. */
+  readonly canSelect?: (index: number) => boolean
+  readonly onSelect?: (index: number) => void
 }
 
-export function StepFlow({ steps, current, label = 'Progreso', bare = false, className }: StepFlowProps) {
+export function StepFlow({
+  steps,
+  current,
+  label = 'Progreso',
+  bare = false,
+  className,
+  completed,
+  canSelect,
+  onSelect,
+}: StepFlowProps) {
+  const isDone = (index: number) => index < current || completed?.[index] === true
   return (
     <div className={cn(styles.flow, bare && styles.flowBare, className)}>
       <div className={styles.row} role="list" aria-label={label}>
         {steps.map((step, index) => (
           <Fragment key={step}>
-            {index > 0 && <StepConnector active={index <= current} />}
+            {index > 0 && <StepConnector active={index <= current || isDone(index)} />}
             <StepNode
               label={step}
-              status={index < current ? 'completado' : index === current ? 'en curso' : 'incompleto'}
+              status={index === current ? 'en curso' : isDone(index) ? 'completado' : 'incompleto'}
+              onSelect={
+                onSelect && index !== current && (canSelect?.(index) ?? false) ? () => onSelect(index) : undefined
+              }
             />
           </Fragment>
         ))}
