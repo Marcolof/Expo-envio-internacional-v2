@@ -307,8 +307,8 @@ export function InternationalShipmentPage() {
       commercial,
       category: categoryLabel,
       tracking: null,
-      status: countryInfo?.zonos === false ? 'PENDIENTE_PAGO' : 'PENDIENTE_ZONOS',
-      noZonos: countryInfo?.zonos === false,
+      // D-18: todo envío pasa por Zonos (ID de declaración), sin excepción por destino.
+      status: 'PENDIENTE_ZONOS',
       paid: false,
       // Gestionar, el pago y el Éxito muestran los datos reales de este envío.
       details: {

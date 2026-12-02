@@ -13,7 +13,6 @@ export type InternationalShipmentStatus =
   | 'PENDIENTE_ZONOS'
   | 'PENDIENTE_FE'
   | 'PREPAGADO_ZONOS'
-  | 'PENDIENTE_PAGO'
   /** Decisión propuesta (01/12/2026, Figma 16297:38188): al entrar a Gestionar se recotiza y se avisa. */
   | 'COTIZACION_VENCIDA'
   | 'LISTO'
@@ -55,8 +54,6 @@ export interface InternationalShipmentRow {
   readonly readyUntil?: string
   readonly paid: boolean
   readonly details?: ShipmentDetails
-  /** Destino sin Zonos (estado «Pendiente de pago»): Gestionar no tiene paso Tributos (OPEN-GE-01). */
-  readonly noZonos?: boolean
   /** Diferencia de precio al recotizar una cotización vencida (ejemplo). */
   readonly quoteIncreaseArs?: number
   /** N° de factura E ya validada (solo con fines comerciales). */
@@ -125,7 +122,6 @@ export const STATUS_LABELS: Record<InternationalShipmentStatus, string> = {
   PENDIENTE_ZONOS: 'Pendiente de declaración en Zonos',
   PENDIENTE_FE: 'Pendiente de ingreso de FE',
   PREPAGADO_ZONOS: 'Prepagado en Zonos · falta pagar el envío',
-  PENDIENTE_PAGO: 'Pendiente de pago',
   COTIZACION_VENCIDA: 'Cotización vencida',
   LISTO: 'Lista para llevar a sucursal hasta el',
   CADUCADO: 'Caducado',
@@ -142,13 +138,14 @@ const COMMERCIAL = { originBranch: ORIGIN, recipient: 'Juan Perez', destination:
 /**
  * Un caso por estado y tipo de envío: Figma «Mis envíos · todos los estados» (16296:37157,
  * sección Gestionar EDGE CASES 16291:50912). Destinos y montos de ejemplo.
+ * D-18 (02/12/2026): se quitó la fila «Pendiente de pago» de destino sin Zonos; todo envío
+ * tiene ID de declaración de Zonos.
  */
 const FIGMA_ROWS: readonly InternationalShipmentRow[] = [
   { id: 'f1', date: '26/11/2026', ...GIFT, zonosId: null, tracking: null, status: 'PENDIENTE_ZONOS', paid: false },
   { id: 'f2', date: '26/11/2026', ...COMMERCIAL, zonosId: null, tracking: null, status: 'PENDIENTE_ZONOS', paid: false },
   { id: 'f3', date: '26/11/2026', ...COMMERCIAL, zonosId: 'ZN7K2P9Q4R1XA', tracking: null, status: 'PREPAGADO_ZONOS', paid: false },
   { id: 'f4', date: '26/11/2026', ...GIFT, zonosId: 'ZN9H1D5S7L2KP', tracking: null, status: 'PREPAGADO_ZONOS', paid: false },
-  { id: 'f5', date: '26/11/2026', ...GIFT, zonosId: null, tracking: null, status: 'PENDIENTE_PAGO', paid: false, noZonos: true },
   { id: 'f6', date: '26/11/2026', ...GIFT, zonosId: null, tracking: null, status: 'COTIZACION_VENCIDA', paid: false },
   { id: 'f7', date: '26/11/2026', ...COMMERCIAL, zonosId: 'ZN9H1D5S7L2KP', tracking: 'RR967910755AR', status: 'PENDIENTE_FE', paid: true },
   { id: 'f8', date: '26/11/2026', ...GIFT, zonosId: 'ZN9H1D5S7L2KP', tracking: 'RR967910755AR', status: 'LISTO', readyUntil: '23/12/2026', paid: true },
@@ -157,8 +154,8 @@ const FIGMA_ROWS: readonly InternationalShipmentRow[] = [
   { id: 'f11', date: '26/11/2026', ...COMMERCIAL, zonosId: 'ZN6R2T9W4K8MP', tracking: 'RR967910755AR', status: 'CADUCADO', paid: true },
 ]
 
-// v3 (01/12/2026): un caso por estado; la clave nueva descarta lo guardado antes.
-const STORAGE_KEY = 'micorreo-maqueta:envios-internacionales:v3'
+// v4 (02/12/2026, D-18): sin la fila de destino sin Zonos; la clave nueva descarta lo guardado antes.
+const STORAGE_KEY = 'micorreo-maqueta:envios-internacionales:v4'
 const listeners = new Set<() => void>()
 
 function load(): readonly InternationalShipmentRow[] {

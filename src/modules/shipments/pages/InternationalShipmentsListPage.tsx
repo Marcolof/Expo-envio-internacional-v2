@@ -148,9 +148,8 @@ function invoiceCell(row: InternationalShipmentRow) {
   )
 }
 
-/** Columna «Declaración Zonos»: «No aplica» si el destino no usa Zonos. */
+/** Columna «Declaración Zonos»: el ID o «Pendiente». D-18: todo envío tiene ID de Zonos. */
 function zonosCell(row: InternationalShipmentRow) {
-  if (row.noZonos === true) return 'No aplica'
   return row.zonosId ?? 'Pendiente'
 }
 

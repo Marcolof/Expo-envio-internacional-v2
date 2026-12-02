@@ -12,7 +12,10 @@ export type GeographicRange = 'País limítrofe' | 'Países del resto del mundo'
 
 export interface CountryShippingInfo {
   readonly range: GeographicRange
-  /** Zonos soporta el país: el envío pasa por Tributos internacionales en Gestionar. */
+  /**
+   * Zonos soporta el país, según la tabla de la PM. D-18 (02/12/2026): por ahora no se usa;
+   * todo envío pasa por Tributos internacionales y tiene ID de declaración de Zonos.
+   */
   readonly zonos: boolean
 }
 

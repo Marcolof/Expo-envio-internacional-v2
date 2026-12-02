@@ -103,8 +103,9 @@ function addDays(date: string, days: number) {
 
 /**
  * Vista inicial según el estado de la fila (spec Gestionar §5.1). Casos de Figma
- * «Gestionar EDGE CASES» (16291:50912): PENDIENTE_PAGO = destino sin Zonos, arranca en Pago;
- * COTIZACION_VENCIDA arranca en Tributos con el precio recotizado.
+ * «Gestionar EDGE CASES» (16291:50912): COTIZACION_VENCIDA arranca en Tributos con el
+ * precio recotizado. D-18 (02/12/2026): todo envío tiene ID de declaración de Zonos, así
+ * que no hay un caso que arranque en Pago sin pasar por Tributos.
  */
 function initialView(row: InternationalShipmentRow): View {
   switch (row.status) {
@@ -256,8 +257,6 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
     invoice: invoice.trim() === '' ? enterText('el N° de factura E') : null,
   })
 
-  /** Destino sin Zonos (OPEN-GE-01, decisión propuesta Figma 16297:37924): no hay paso Tributos. */
-  const noZonos = row.noZonos === true
   /** Entró desde «Prepagado en Zonos»: el paso Pago avisa el plazo del prepago (Figma 16297:37616). */
   const [enteredPrepaid] = useState(row.status === 'PREPAGADO_ZONOS')
   /** Cotización vencida (Figma 16297:38188): precio anterior, para el aviso. */
@@ -272,14 +271,8 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   }, [row.id, row.status])
 
   // D-11: sin fines comerciales, Gestionar tiene 2 pasos (Tributos y Pago).
-  // Sin Zonos: Pago (· Factura E con fines comerciales); sin fines y sin Zonos no hay stepper.
-  const steps = noZonos
-    ? row.commercial
-      ? ['Pago', 'Factura E']
-      : []
-    : row.commercial
-      ? ['Tributos', 'Pago', 'Factura E']
-      : ['Tributos', 'Pago']
+  // D-18: siempre hay paso Tributos (todo envío tiene ID de declaración de Zonos).
+  const steps = row.commercial ? ['Tributos', 'Pago', 'Factura E'] : ['Tributos', 'Pago']
   const details = shipmentDetails(row)
   // D-12: el costo se calcula (servicio por tramo de peso + ARCA + representación).
   const cost = shipmentCost(row)
@@ -303,15 +296,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
       view === 'TRIBUTOS' ? 'TRIBUTOS' : view === 'FACTURA' ? 'FACTURA_E' : view === 'EXITO' || view === 'ERROR' ? 'EXITO' : 'PAGO',
     )
   }, [view])
-  const currentStep = noZonos
-    ? view === 'FACTURA'
-      ? 1
-      : 0
-    : view === 'TRIBUTOS'
-      ? 0
-      : view === 'FACTURA'
-        ? 2
-        : 1
+  const currentStep = view === 'TRIBUTOS' ? 0 : view === 'FACTURA' ? 2 : 1
 
   const finish = () => {
     // Panel de la maqueta: el servicio que confirma el envío puede fallar (Figma 16260:39931).
@@ -346,8 +331,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   const handlePaid = () => {
     setPayPhase(null)
     const tracking = row.tracking ?? newTracking()
-    // Sin Zonos no hay declaración que asociar: el pago siempre sigue por el camino normal.
-    if (noZonos || zonosLink === 'ok') {
+    if (zonosLink === 'ok') {
       updateInternationalShipment(row.id, {
         paid: true,
         tracking,
@@ -622,23 +606,15 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
           {(view === 'PAGO' || view === 'PAGADO') && (
             <section className={styles.section}>
               {/* Entrada desde «Prepagado en Zonos» (Figma 16297:37616 / 16297:37779). Texto a validar (OPEN-GE-04). */}
-              {view === 'PAGO' && enteredPrepaid && !noZonos && (
+              {view === 'PAGO' && enteredPrepaid && (
                 <Alert tone="warning" title={`Pagá el envío hasta el ${addDays(row.date, 5)}`}>
                   Ya registramos tu declaración en Zonos (ID {row.zonosId}). Si no pagás el envío dentro de los 5 días del
                   prepago, Zonos lo anula y vas a tener que declarar de nuevo.
                 </Alert>
               )}
-              {/* Destino sin Zonos (Figma 16297:37924). Texto a validar (OPEN-GE-01). */}
-              {view === 'PAGO' && noZonos && (
-                <Alert tone="warning" title="Este destino no usa Zonos">
-                  No tenés que declarar ni prepagar en Zonos los tributos del país de destino. Puede que el destinatario
-                  tenga que pagarlos al recibir el envío.
-                </Alert>
-              )}
               {view === 'PAGADO' && paidBanner === 'ok' && (
                 <Alert tone="success" title={`Envío pagado · ${TOTAL}`}>
-                  N° de seguimiento: {row.tracking}.
-                  {!noZonos && ` Zonos asoció la declaración ${row.zonosId} a este N° de seguimiento.`}
+                  N° de seguimiento: {row.tracking}. Zonos asoció la declaración {row.zonosId} a este N° de seguimiento.
                 </Alert>
               )}
               {view === 'PAGADO' && paidBanner === 'kept' && (
@@ -793,7 +769,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
               Cancelar
             </Button>
             <div className={styles.actionsEnd}>
-              {view === 'PAGO' && !noZonos && (
+              {view === 'PAGO' && (
                 <Button variant="secondary" size="step" onClick={() => setView('TRIBUTOS')}>
                   Atrás
                 </Button>
