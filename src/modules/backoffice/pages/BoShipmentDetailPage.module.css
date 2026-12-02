@@ -96,9 +96,7 @@
   cursor: pointer;
 }
 
-.download:hover {
-  background-color: #fffbea;
-}
+/* DS: el botón secundario no cambia de fondo en hover (button-secondary-background-hover = surface). */
 
 /* --- Franja de identificadores --------------------------------------------- */
 

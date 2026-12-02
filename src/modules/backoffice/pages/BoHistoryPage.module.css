@@ -224,8 +224,9 @@
   cursor: pointer;
 }
 
+/* DS: Background/color-background-hover (#f2f2f2) = --surface-sunken. */
 .row:hover td {
-  background-color: #fffbea;
+  background-color: var(--surface-sunken);
 }
 
 .strong,
