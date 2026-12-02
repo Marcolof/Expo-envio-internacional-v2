@@ -4,6 +4,7 @@
  * Regla tomada del HTML de la PM (fuente 3), `TARIFAS`, `tribOf` y `REP_COST`:
  *
  *   total = servicio postal + tributos nacionales (ARCA) + representación ante Aduana
+ *         + tasa de gestión + derecho de exportación + IVA 21 % de la tasa (D-20)
  *
  * - Servicio postal: tarifa por servicio y tramo de peso. En EMS Paquetería se
  *   cobra el mayor entre el peso real y el volumétrico (L × A × H / 6000).
@@ -37,6 +38,14 @@ export const EXCHANGE_RATE_ARS_PER_USD = 1000
 export const ARCA_TAX_RATE = 0.045
 /** Cargo por continuar sin representación ante Aduana (ejemplo, $16.000). */
 export const NO_REPRESENTATION_COST = 16000
+/** Tasa de gestión de ejemplo (regla pendiente, BO-C2). */
+export const MANAGEMENT_FEE = 2.7
+/** IVA sobre la tasa de gestión; el servicio postal ya lo incluye (supuesto, BO-C3). */
+export const VAT_RATE = 0.21
+/** Derecho de exportación: USD 0,00 hasta que se defina la regla (BO-C4). */
+export const EXPORT_DUTY_USD = 0
+
+export const roundCents = (value: number) => Math.round(value * 100) / 100
 
 export interface ShipmentCostInput {
   readonly service: string
@@ -53,6 +62,11 @@ export interface ShipmentCost {
   /** null = exento (sin fines comerciales). */
   readonly arcaTax: number | null
   readonly representationCost: number
+  readonly managementFee: number
+  readonly exportDutyUsd: number
+  /** Derecho de exportación en pesos. */
+  readonly exportDuty: number
+  readonly vat: number
   readonly total: number
   readonly volumetricKg: number | null
   /** Peso por el que se cobra el servicio. */
@@ -81,11 +95,17 @@ export function computeShipmentCost(input: ShipmentCostInput): ShipmentCost {
     ? Math.round(input.declaredValueUsd * EXCHANGE_RATE_ARS_PER_USD * ARCA_TAX_RATE)
     : null
   const representationCost = input.customsRepresentation ? 0 : NO_REPRESENTATION_COST
+  const exportDuty = EXPORT_DUTY_USD * EXCHANGE_RATE_ARS_PER_USD
+  const vat = roundCents(MANAGEMENT_FEE * VAT_RATE)
   return {
     postalPrice,
     arcaTax,
     representationCost,
-    total: postalPrice + (arcaTax ?? 0) + representationCost,
+    managementFee: MANAGEMENT_FEE,
+    exportDutyUsd: EXPORT_DUTY_USD,
+    exportDuty,
+    vat,
+    total: roundCents(postalPrice + (arcaTax ?? 0) + representationCost + MANAGEMENT_FEE + exportDuty + vat),
     volumetricKg,
     chargeKg,
     usesVolumetric,

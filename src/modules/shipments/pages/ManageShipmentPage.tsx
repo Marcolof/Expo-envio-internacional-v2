@@ -21,6 +21,7 @@ import {
   updateInternationalShipment,
   useInternationalShipments,
 } from '../store/internationalShipments'
+import { EXCHANGE_RATE_ARS_PER_USD } from '../rules/shipmentCost'
 import type { InternationalShipmentRow } from '../store/internationalShipments'
 import { formatCurrency, formatUsd, formatWeightKg } from '@/shared/lib/formatCurrency'
 import styles from './ManageShipmentPage.module.css'
@@ -41,6 +42,9 @@ type PaidBanner = 'ok' | 'id-expired' | 'kept'
 function money(amount: number) {
   return formatCurrency(amount, 'ARS')
 }
+
+/** Fecha de la cotización del dólar, de ejemplo (Figma 15958:36165; BO-C5). */
+const QUOTE_DATE = '02/12/2026'
 
 interface InvoiceError {
   readonly title: string
@@ -283,7 +287,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   const POSTAL_PRICE = money(cost.postalPrice)
   const ARCA_TAX = cost.arcaTax === null ? 'Exento' : money(cost.arcaTax)
   const TOTAL = money(cost.total)
-  const MP_TOTAL = `$ ${cost.total.toLocaleString('es-AR')}`
+  const MP_TOTAL = `$ ${cost.total.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   /** Lo que se factura en la factura E: el valor declarado de los productos (Figma 16237:36997). */
   const DECLARED_USD = formatUsd(details.articles.reduce((sum, a) => sum + a.quantity * a.unitPriceUsd, 0))
   // PAQ-04: el peso volumétrico solo se informa en los servicios que lo usan (EMS Paquetería).
@@ -693,15 +697,28 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                     <span>Tributos nacionales (ARCA)</span>
                     <span>{ARCA_TAX}</span>
                   </p>
-                  {cost.representationCost > 0 && (
-                    <p>
-                      <span>Sin representación ante Aduana</span>
-                      <span>{money(cost.representationCost)}</span>
-                    </p>
-                  )}
+                  <p>
+                    <span>Tasa de gestión</span>
+                    <span>{money(cost.managementFee)}</span>
+                  </p>
+                  <p>
+                    <span>Derecho de exportación ({formatUsd(cost.exportDutyUsd)})</span>
+                    <span>{money(cost.exportDuty)}</span>
+                  </p>
+                  <p>
+                    <span>Costo de no representación</span>
+                    <span>{money(cost.representationCost)}</span>
+                  </p>
+                  <p>
+                    <span>IVA 21 % (sobre tasa de gestión)</span>
+                    <span>{money(cost.vat)}</span>
+                  </p>
                   <p className={styles.subtotal}>
                     <strong>Subtotal:</strong>
                     <strong>{TOTAL}</strong>
+                  </p>
+                  <p className={styles.quoteRate}>
+                    Cotización USD (BCRA) del {QUOTE_DATE}: {money(EXCHANGE_RATE_ARS_PER_USD)}
                   </p>
                 </div>
               </div>

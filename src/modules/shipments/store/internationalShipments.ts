@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { computeShipmentCost, type ShipmentCost } from '../rules/shipmentCost'
+import { computeShipmentCost, roundCents, type ShipmentCost } from '../rules/shipmentCost'
 
 /**
  * Envíos internacionales guardados (Mis envíos). Maqueta: vive en memoria y en
@@ -63,7 +63,7 @@ export interface InternationalShipmentRow {
 /**
  * Caso de ejemplo único (carpeta «Envio internacionales figma»,
  * `modules/documentation/caso-de-ejemplo.md`, 30/11 y 01/12/2026).
- * Sin fines comerciales: Uruguay, 3 artículos, USD 450,00, 12 kg → $93.800 (D-12).
+ * Sin fines comerciales: Uruguay, 3 artículos, USD 450,00, 12 kg → $93.803,27 (D-12, D-20).
  */
 const GIFT_DETAILS: ShipmentDetails = {
   service: 'Encomienda Internacional',
@@ -78,7 +78,7 @@ const GIFT_DETAILS: ShipmentDetails = {
   customsRepresentation: true,
 }
 
-/** Con fines comerciales: Estados Unidos, 3 artículos, USD 645,00, 12 kg → $122.825 (D-12). */
+/** Con fines comerciales: Estados Unidos, 3 artículos, USD 645,00, 12 kg → $122.828,27 (D-12, D-20). */
 const COMMERCIAL_DETAILS: ShipmentDetails = {
   service: 'Encomienda Internacional',
   sender: 'Sofía Gómez',
@@ -94,7 +94,7 @@ const COMMERCIAL_DETAILS: ShipmentDetails = {
 
 /**
  * Sin fines comerciales · Ayuda familiar (caso-de-ejemplo.md §7.2, 02/12/2026):
- * España, 3 artículos, USD 210,00, 5 kg con embalaje → $41.200.
+ * España, 3 artículos, USD 210,00, 5 kg con embalaje → $41.203,27.
  */
 const FAMILY_AID_DETAILS: ShipmentDetails = {
   service: 'Encomienda Internacional',
@@ -129,10 +129,10 @@ export function shipmentCost(row: InternationalShipmentRow): ShipmentCost {
   })
   // Cotización vencida: el servicio postal se recotiza (la diferencia es de ejemplo).
   const increase = row.quoteIncreaseArs ?? 0
-  return increase === 0 ? cost : { ...cost, postalPrice: cost.postalPrice + increase, total: cost.total + increase }
+  return increase === 0 ? cost : { ...cost, postalPrice: cost.postalPrice + increase, total: roundCents(cost.total + increase) }
 }
 
-/** Diferencia de ejemplo al recotizar (Figma 16297:38188: $93.800 → $95.200). */
+/** Diferencia de ejemplo al recotizar (Figma 16297:38188: $93.803,27 → $95.203,27). */
 export const REQUOTE_INCREASE_ARS = 1400
 
 export const STATUS_LABELS: Record<InternationalShipmentStatus, string> = {

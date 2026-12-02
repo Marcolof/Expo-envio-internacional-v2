@@ -1,7 +1,14 @@
 import { useMemo } from 'react'
 import { shipmentDetails, useInternationalShipments } from '@/modules/shipments/store/internationalShipments'
 import type { InternationalShipmentRow } from '@/modules/shipments/store/internationalShipments'
-import { computeShipmentCost, EXCHANGE_RATE_ARS_PER_USD } from '@/modules/shipments/rules/shipmentCost'
+import {
+  computeShipmentCost,
+  EXCHANGE_RATE_ARS_PER_USD,
+  EXPORT_DUTY_USD,
+  MANAGEMENT_FEE,
+  roundCents as round2,
+  VAT_RATE,
+} from '@/modules/shipments/rules/shipmentCost'
 
 /**
  * Datos del Backoffice internacional (BO-INT-EXPO-107).
@@ -102,14 +109,6 @@ export interface BoShipment {
 /** Tipo de cambio de ejemplo de Mi Correo (D-12), mostrado como «Cotización USD (BCRA)». */
 export const BO_USD_RATE = EXCHANGE_RATE_ARS_PER_USD
 
-/** Tasa de gestión de ejemplo, la de la tabla del BO de Figma (regla pendiente, BO-C2). */
-const MANAGEMENT_FEE = 2.7
-/** IVA sobre la tasa de gestión (supuesto BO-C3). */
-const VAT_RATE = 0.21
-/** Derecho de exportación: USD 0,00 en todos los casos (decisión del usuario, 02/12/2026). */
-const EXPORT_DUTY_USD = 0
-
-const round2 = (value: number) => Math.round(value * 100) / 100
 const round3 = (value: number) => Math.round(value * 1000) / 1000
 
 function boCosts(postal: number, noRepresentation: number): BoShipment['costs'] {
