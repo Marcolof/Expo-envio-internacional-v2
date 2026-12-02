@@ -271,6 +271,14 @@
   font-weight: var(--font-weight-semibold);
 }
 
+.status_warning {
+  color: #8a6100;
+}
+
+.status_danger {
+  color: var(--feedback-danger-text);
+}
+
 .status::before {
   content: '';
   width: 6px;

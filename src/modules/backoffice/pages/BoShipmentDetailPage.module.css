@@ -55,6 +55,74 @@
   cursor: pointer;
 }
 
+/* --- Píldoras de estado ------------------------------------------------------ */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.pill::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background-color: currentColor;
+}
+
+.pill_success {
+  background-color: var(--feedback-success-bg);
+  color: var(--feedback-success-text);
+}
+
+.pill_warning {
+  background-color: #fff6d1;
+  color: #8a6100;
+}
+
+.pill_danger {
+  background-color: var(--feedback-danger-bg);
+  color: var(--feedback-danger-text);
+}
+
+.pill_neutral {
+  background-color: var(--surface-sunken);
+  color: var(--correo-grey-700);
+}
+
+.toDefine {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: 1px dashed #b58900;
+  border-radius: var(--radius-xs);
+  color: #8a6100;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.note {
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-sunken);
+  color: var(--correo-grey-700);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.noteFlat {
+  color: var(--correo-grey-700);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
 .chip {
   display: inline-flex;
   align-items: center;

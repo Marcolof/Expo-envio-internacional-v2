@@ -5,11 +5,12 @@ import { cn } from '@/shared/lib/cn'
 import {
   BO_DEMO_CUIT,
   BO_DEMO_RANGE,
-  BO_STATUS_LABELS,
+  BO_STATUS,
   formatKg,
   searchByCuit,
   searchByDate,
   splitDateTime,
+  useBoShipments,
 } from '../data/boShipments'
 import type { BoShipment } from '../data/boShipments'
 import {
@@ -56,15 +57,16 @@ export function BoHistoryPage() {
     () => update(tab === 'cuit' ? { q: null } : { desde: '', hasta: '' }),
   )
 
+  const all = useBoShipments()
   const rows = useMemo(
-    () => (tab === 'cuit' ? searchByCuit(query) : searchByDate(from, to)),
-    [tab, query, from, to],
+    () => (tab === 'cuit' ? searchByCuit(all, query) : searchByDate(all, from, to)),
+    [all, tab, query, from, to],
   )
   const searched = tab === 'cuit' ? query.trim() !== '' : from !== '' && to !== ''
   const invalidRange = tab === 'fecha' && from !== '' && to !== '' && to < from
 
-  const allSelected = rows.length > 0 && rows.every((row) => selected.has(row.tracking))
-  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(rows.map((row) => row.tracking)))
+  const allSelected = rows.length > 0 && rows.every((row) => selected.has(row.id))
+  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(rows.map((row) => row.id)))
   const toggleOne = (tracking: string) =>
     setSelected((current) => {
       const next = new Set(current)
@@ -74,7 +76,7 @@ export function BoHistoryPage() {
     })
 
   const open = (row: BoShipment) =>
-    navigate(`/backoffice/envios/${row.tracking}`, { state: { from: location.pathname + location.search } })
+    navigate(`/backoffice/envios/${row.id}`, { state: { from: location.pathname + location.search } })
 
   return (
     <div className={styles.page}>
@@ -174,13 +176,13 @@ export function BoHistoryPage() {
               {rows.map((row) => {
                 const { date, time } = splitDateTime(row.registeredAt)
                 return (
-                  <tr key={row.tracking} className={styles.row} onClick={() => open(row)}>
+                  <tr key={row.id} className={styles.row} onClick={() => open(row)}>
                     <td className={styles.checkCell} onClick={(event) => event.stopPropagation()}>
                       <input
                         type="checkbox"
                         aria-label={`Seleccionar ${row.tracking}`}
-                        checked={selected.has(row.tracking)}
-                        onChange={() => toggleOne(row.tracking)}
+                        checked={selected.has(row.id)}
+                        onChange={() => toggleOne(row.id)}
                       />
                     </td>
                     <td>
@@ -208,7 +210,9 @@ export function BoHistoryPage() {
                     <td className={styles.service}>{row.service}</td>
                     <td>{formatKg(row.weightKg)}</td>
                     <td>
-                      <span className={styles.status}>{BO_STATUS_LABELS[row.status]}</span>
+                      <span className={cn(styles.status, styles[`status_${BO_STATUS[row.status].tone}`])}>
+                        {BO_STATUS[row.status].label}
+                      </span>
                     </td>
                     <td>{row.sapInvoice}</td>
                   </tr>

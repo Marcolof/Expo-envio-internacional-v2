@@ -1,15 +1,29 @@
+import { useMemo } from 'react'
+import {
+  shipmentCost,
+  shipmentDetails,
+  useInternationalShipments,
+} from '@/modules/shipments/store/internationalShipments'
+import type { InternationalShipmentRow } from '@/modules/shipments/store/internationalShipments'
+import { EXCHANGE_RATE_ARS_PER_USD } from '@/modules/shipments/rules/shipmentCost'
+
 /**
- * Datos de ejemplo del Backoffice internacional (BO-INT-EXPO-107).
+ * Datos del Backoffice internacional (BO-INT-EXPO-107).
  *
- * Todo es ficticio. El primer envío replica el de Figma (`577:11921` y
- * `577:12080`), con los datos de la fila para que la tabla y el detalle
- * coincidan. Definición: `bo-historial-envios-expo.md` en el proyecto de Figma.
+ * El BO lee los MISMOS envíos que Mis envíos de Mi Correo (02/12/2026): todo
+ * envío pagado aparece acá con su ID de Zonos, su factura E y su estado. Lo que
+ * el cliente no carga (DJEN, LMAN, factura SAP, N° de cliente SAP) se genera de
+ * ejemplo a partir del ID del envío. Mapa de datos y decisiones:
+ * `mapa-datos-micorreo-bo.md` y `caso-de-ejemplo.md` §7, en el proyecto de Figma.
  */
 
-export type BoShipmentStatus = 'PAGADO'
+export type BoStatus = 'PAGADO' | 'PENDIENTE_FE' | 'CADUCADO'
+export type BoTone = 'success' | 'warning' | 'danger'
 
-export const BO_STATUS_LABELS: Record<BoShipmentStatus, string> = {
-  PAGADO: 'Pagado',
+export const BO_STATUS: Record<BoStatus, { readonly label: string; readonly tone: BoTone }> = {
+  PAGADO: { label: 'Pagado', tone: 'success' },
+  PENDIENTE_FE: { label: 'Pendiente de factura E', tone: 'warning' },
+  CADUCADO: { label: 'Caducado', tone: 'danger' },
 }
 
 export interface BoShipmentItem {
@@ -19,10 +33,28 @@ export interface BoShipmentItem {
   readonly unit: string
   readonly unitWeightKg: number
   readonly unitValueUsd: number
-  readonly exportDutyUsd: number
+}
+
+interface Destination {
+  readonly country: string
+  readonly region: string
+  readonly state: string
+  readonly city: string
+  readonly zip: string
+  readonly address: string
+}
+
+interface Recipient {
+  readonly name: string
+  readonly company: string
+  readonly phone: string
+  readonly email: string
+  readonly taxId: string
 }
 
 export interface BoShipment {
+  /** ID interno del envío (el de Mis envíos). Identifica la ruta del detalle. */
+  readonly id: string
   readonly tracking: string
   readonly djen: string
   readonly lman: string
@@ -30,8 +62,11 @@ export interface BoShipment {
   readonly registeredAt: string
   readonly service: string
   readonly weightKg: number
-  readonly status: BoShipmentStatus
+  readonly status: BoStatus
   readonly sapInvoice: string
+  readonly commercial: boolean
+  readonly category: string
+  readonly customsRepresentation: boolean
   readonly sender: {
     readonly name: string
     readonly cuit: string
@@ -40,190 +75,196 @@ export interface BoShipment {
     readonly returnAddress: string
     readonly branch: string
   }
-  readonly declaration: {
-    readonly country: string
-    readonly region: string
-    readonly category: string
-    readonly totalUsd: number
-  }
+  readonly declaredUsd: number
   readonly items: readonly BoShipmentItem[]
-  readonly parcel: {
-    readonly measures: string
-    readonly weightKg: number
-    readonly chargeableKg: number
-  }
-  readonly destination: {
-    readonly country: string
-    readonly state: string
-    readonly city: string
-    readonly zip: string
-    readonly address: string
-  }
-  readonly recipient: {
-    readonly name: string
-    readonly company: string
-    readonly phone: string
-    readonly email: string
-    readonly taxId: string
-  }
+  readonly parcel: { readonly measures: string; readonly weightKg: number; readonly chargeableKg: number }
+  readonly destination: Destination
+  readonly recipient: Recipient
+  readonly zonos: { readonly id: string; readonly expired: boolean }
+  /** null = no requiere (sin fines comerciales). */
+  readonly invoiceE: { readonly number: string | null; readonly amountUsd: number } | null
   readonly costs: {
     readonly postal: number
+    /** null = exento. */
+    readonly arca: number | null
     readonly representation: number
-    readonly taxes: number
-    readonly exportDuty: number
+    readonly total: number
   }
 }
 
-/** Cotización de referencia del derecho de exportación (Figma). */
-export const BO_USD_RATE = 1520
+/** Tipo de cambio de ejemplo de Mi Correo (D-12). El BO de Figma usaba 1.520 «BNA». */
+export const BO_USD_RATE = EXCHANGE_RATE_ARS_PER_USD
 
-export const BO_SHIPMENTS: readonly BoShipment[] = [
-  {
-    tracking: 'EX100245881AR',
-    djen: 'DJEN-2026-05184',
-    lman: 'LMAN-2026-00192',
-    registeredAt: '2026-11-03T16:40',
-    service: 'Encomienda Internacional',
-    weightKg: 12,
-    status: 'PAGADO',
-    sapInvoice: '005-00012421',
-    sender: {
-      name: 'Sofía Ríos',
-      cuit: '20-22123123-1',
-      sapClient: '0001045872',
-      miCorreoId: 'MC-00458213',
-      returnAddress: 'Av. 9 de Julio 1500',
-      branch: 'BUENOS AIRES - 9 DE JULIO',
+/** Cuenta de ejemplo del prototipo (la misma de Mi Correo). */
+const SENDER_ACCOUNT = {
+  cuit: '20-12345678-9',
+  sapClient: '0001045872',
+  miCorreoId: 'MC-00458213',
+  returnAddress: 'DEP - Depósito c24 (San Martín 2500)',
+}
+
+/** Destinos y destinatarios del caso de ejemplo (caso-de-ejemplo.md §7), por país. */
+const DESTINATIONS: Record<string, { readonly destination: Destination; readonly recipient: Recipient }> = {
+  Uruguay: {
+    destination: {
+      country: 'Uruguay',
+      region: 'País limítrofe',
+      state: 'Montevideo',
+      city: 'Montevideo',
+      zip: '11200',
+      address: 'Av. 18 de Julio 1234, apto. 5',
     },
-    declaration: { country: 'Estados Unidos', region: 'América del Norte', category: 'Regalos', totalUsd: 890 },
-    items: [
-      { name: 'Remera de algodón', quantity: 2, hsCode: '6109.10.00', unit: 'Unidad', unitWeightKg: 0.25, unitValueUsd: 30, exportDutyUsd: 0 },
-    ],
-    parcel: { measures: '50 x 40 x 30 cm', weightKg: 12, chargeableKg: 12 },
-    destination: { country: 'Estados Unidos', state: 'Texas', city: 'Houston', zip: '77002', address: 'Golden Tower, piso 9 D' },
     recipient: {
       name: 'Juan Perez',
       company: 'Distribuidora del Plata',
-      phone: '+1 713 555 0142',
+      phone: '+598 30 12345678',
       email: 'destinatario@ejemplo.com',
       taxId: '12345678900123123',
     },
-    costs: { postal: 10000, representation: 10000, taxes: 0, exportDuty: 0 },
   },
-  {
-    tracking: 'EX100245902AR',
-    djen: 'DJEN-2026-05231',
-    lman: 'LMAN-2026-00201',
-    registeredAt: '2026-11-12T10:15',
-    service: 'Encomienda Internacional',
-    weightKg: 3.2,
-    status: 'PAGADO',
-    sapInvoice: '005-00012488',
-    sender: {
-      name: 'Sofía Ríos',
-      cuit: '20-22123123-1',
-      sapClient: '0001045872',
-      miCorreoId: 'MC-00458213',
-      returnAddress: 'Av. 9 de Julio 1500',
-      branch: 'BUENOS AIRES - 9 DE JULIO',
+  'Estados Unidos': {
+    destination: {
+      country: 'Estados Unidos',
+      region: 'Países del resto del mundo',
+      state: 'Texas',
+      city: 'Houston',
+      zip: '77002',
+      address: '1200 Main St',
     },
-    declaration: { country: 'Chile', region: 'América del Sur', category: 'Muestras comerciales', totalUsd: 240 },
-    items: [
-      { name: 'Taza de cerámica', quantity: 4, hsCode: '6912.00.00', unit: 'Unidad', unitWeightKg: 0.4, unitValueUsd: 25, exportDutyUsd: 0 },
-      { name: 'Mate de calabaza', quantity: 2, hsCode: '4602.19.00', unit: 'Unidad', unitWeightKg: 0.3, unitValueUsd: 70, exportDutyUsd: 0 },
-    ],
-    parcel: { measures: '30 x 25 x 20 cm', weightKg: 3.2, chargeableKg: 3.2 },
-    destination: { country: 'Chile', state: 'Región Metropolitana', city: 'Santiago', zip: '8320000', address: 'Av. Providencia 1234, of. 5' },
     recipient: {
-      name: 'Camila Soto',
-      company: 'Importadora Andina SpA',
-      phone: '+56 2 2345 6789',
-      email: 'compras@ejemplo.cl',
-      taxId: '76.123.456-7',
+      name: 'Juan Perez',
+      company: 'Houston Imports LLC',
+      phone: '+1 713 555 0100',
+      email: 'compras@ejemplo.com',
+      taxId: 'EIN 12-3456789',
     },
-    costs: { postal: 6200, representation: 4500, taxes: 0, exportDuty: 0 },
   },
-  {
-    tracking: 'EX100246117AR',
-    djen: 'DJEN-2026-05302',
-    lman: 'LMAN-2026-00215',
-    registeredAt: '2026-11-18T09:05',
-    service: 'Encomienda Internacional',
-    weightKg: 5.5,
-    status: 'PAGADO',
-    sapInvoice: '005-00012530',
-    sender: {
-      name: 'Martín Acosta',
-      cuit: '20-30456789-4',
-      sapClient: '0001046120',
-      miCorreoId: 'MC-00461877',
-      returnAddress: 'Bv. Oroño 845',
-      branch: 'ROSARIO - CENTRO',
+  España: {
+    destination: {
+      country: 'España',
+      region: 'Países del resto del mundo',
+      state: 'Madrid',
+      city: 'Madrid',
+      zip: '28013',
+      address: 'Calle Mayor 22, 3.º B',
     },
-    declaration: { country: 'España', region: 'Europa', category: 'Venta de mercadería', totalUsd: 1350 },
-    items: [
-      { name: 'Cartera de cuero', quantity: 3, hsCode: '4202.21.00', unit: 'Unidad', unitWeightKg: 0.9, unitValueUsd: 450, exportDutyUsd: 40.5 },
-    ],
-    parcel: { measures: '45 x 35 x 25 cm', weightKg: 5.5, chargeableKg: 6.563 },
-    destination: { country: 'España', state: 'Madrid', city: 'Madrid', zip: '28013', address: 'Calle Mayor 22, 3.º B' },
     recipient: {
-      name: 'Lucía Fernández',
-      company: 'Marroquinería Sol SL',
+      name: 'Lucía Pérez',
+      company: '-',
       phone: '+34 911 234 567',
-      email: 'pedidos@ejemplo.es',
-      taxId: 'B12345678',
+      email: 'lucia.perez@ejemplo.com',
+      taxId: 'NIE X1234567L',
     },
-    costs: { postal: 21500, representation: 10000, taxes: 0, exportDuty: 61560 },
   },
-  {
-    tracking: 'EX100246230AR',
-    djen: 'DJEN-2026-05347',
-    lman: 'LMAN-2026-00219',
-    registeredAt: '2026-11-21T14:30',
-    service: 'Encomienda Internacional',
-    weightKg: 8,
-    status: 'PAGADO',
-    sapInvoice: '005-00012562',
-    sender: {
-      name: 'Distribuidora del Sur S.A.',
-      cuit: '30-71234567-9',
-      sapClient: '0001039954',
-      miCorreoId: 'MC-00433019',
-      returnAddress: 'Calle 12 n.º 1020',
-      branch: 'LA PLATA - CENTRO',
-    },
-    declaration: { country: 'Brasil', region: 'América del Sur', category: 'Venta de mercadería', totalUsd: 980 },
-    items: [
-      { name: 'Vino Malbec 750 ml', quantity: 6, hsCode: '2204.21.00', unit: 'Botella', unitWeightKg: 1.3, unitValueUsd: 120, exportDutyUsd: 0 },
-      { name: 'Dulce de leche 450 g', quantity: 10, hsCode: '1901.90.20', unit: 'Unidad', unitWeightKg: 0.5, unitValueUsd: 26, exportDutyUsd: 0 },
-    ],
-    parcel: { measures: '60 x 40 x 35 cm', weightKg: 8, chargeableKg: 14 },
-    destination: { country: 'Brasil', state: 'São Paulo', city: 'São Paulo', zip: '01310-100', address: 'Av. Paulista 1000, sala 41' },
-    recipient: {
-      name: 'Rafael Costa',
-      company: 'Empório Sul Ltda.',
-      phone: '+55 11 3456 7890',
-      email: 'compras@ejemplo.com.br',
-      taxId: '12.345.678/0001-90',
-    },
-    costs: { postal: 32400, representation: 10000, taxes: 0, exportDuty: 0 },
-  },
-]
+}
 
-/** CUIT/CUIL de ejemplo que trae resultados (el de Figma). */
-export const BO_DEMO_CUIT = '20-22123123-1'
+/** Número estable de ejemplo a partir del ID del envío (DJEN, LMAN, SAP). */
+function seed(id: string, mod: number): number {
+  let h = 7
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 1_000_003
+  return h % mod
+}
+
+const pad = (n: number, size: number) => String(n).padStart(size, '0')
+
+/** `dd/mm/aaaa` → `aaaa-mm-ddThh:mm` (la hora es de ejemplo). */
+function toIso(date: string, id: string): string {
+  const [d = '01', m = '01', y = '2026'] = date.split('/')
+  const hour = 9 + seed(id, 9)
+  const minute = seed(id + 'm', 4) * 15
+  return `${y}-${m}-${d}T${pad(hour, 2)}:${pad(minute, 2)}`
+}
+
+function boStatus(row: InternationalShipmentRow): BoStatus {
+  if (row.status === 'CADUCADO') return 'CADUCADO'
+  if (row.status === 'PENDIENTE_FE') return 'PENDIENTE_FE'
+  return 'PAGADO'
+}
+
+/** Arma la vista del BO de un envío pagado de Mis envíos. */
+export function toBoShipment(row: InternationalShipmentRow): BoShipment {
+  const details = shipmentDetails(row)
+  const cost = shipmentCost(row)
+  const country = row.destination.split(' - ')[0] ?? ''
+  const city = row.destination.split(' - ')[1] ?? '-'
+  const known = DESTINATIONS[country]
+  const declaredUsd = details.articles.reduce((sum, a) => sum + a.quantity * a.unitPriceUsd, 0)
+  return {
+    id: row.id,
+    tracking: row.tracking ?? '-',
+    djen: `DJEN-2026-${pad(5000 + seed(row.id, 900), 5)}`,
+    lman: `LMAN-2026-${pad(100 + seed(row.id + 'l', 400), 5)}`,
+    registeredAt: toIso(row.date, row.id),
+    service: details.service,
+    weightKg: details.weightKg,
+    status: boStatus(row),
+    sapInvoice: `005-${pad(12000 + seed(row.id + 's', 900), 8)}`,
+    commercial: row.commercial,
+    category: row.category,
+    customsRepresentation: details.customsRepresentation,
+    sender: { name: details.sender, ...SENDER_ACCOUNT, branch: row.originBranch },
+    declaredUsd,
+    items: details.articles.map((a) => ({
+      name: a.name,
+      quantity: a.quantity,
+      hsCode: a.code,
+      unit: 'Unidad',
+      unitWeightKg: a.unitWeightKg,
+      unitValueUsd: a.unitPriceUsd,
+    })),
+    parcel: { measures: details.measures, weightKg: details.weightKg, chargeableKg: cost.chargeKg },
+    destination: known?.destination ?? { country, region: '-', state: '-', city, zip: '-', address: '-' },
+    recipient: known?.recipient ?? { name: row.recipient, company: '-', phone: '-', email: '-', taxId: '-' },
+    zonos: { id: row.zonosId ?? '-', expired: row.status === 'CADUCADO' },
+    invoiceE: row.commercial ? { number: row.invoiceE ?? null, amountUsd: declaredUsd } : null,
+    costs: {
+      postal: cost.postalPrice,
+      arca: cost.arcaTax,
+      representation: cost.representationCost,
+      total: cost.total,
+    },
+  }
+}
+
+/** Envíos que ve el BO: los pagados de Mis envíos (sin pago no hay N° de seguimiento ni DJEN). */
+export function useBoShipments(): readonly BoShipment[] {
+  const rows = useInternationalShipments()
+  return useMemo(
+    () =>
+      rows
+        .filter((row) => row.paid)
+        .map(toBoShipment)
+        .sort((a, b) => b.registeredAt.localeCompare(a.registeredAt)),
+    [rows],
+  )
+}
+
+/** CUIT/CUIL de ejemplo que trae resultados (la cuenta de Mi Correo). */
+export const BO_DEMO_CUIT = SENDER_ACCOUNT.cuit
 
 /** Rango de fechas de ejemplo para la búsqueda por fecha. */
 export const BO_DEMO_RANGE = { from: '2026-11-01', to: '2026-11-30' } as const
 
+/** Envío que abre el paso «Detalle» del panel (con fines comerciales, factura E validada). */
+export const BO_SAMPLE_ID = 'f9'
+
+/** Atajos del panel: un detalle por caso de ejemplo. */
+export const BO_SAMPLE_CASES = [
+  { id: 'f8', label: 'Regalo' },
+  { id: 'f12', label: 'Ayuda familiar' },
+  { id: 'f9', label: 'Comercial · factura E' },
+  { id: 'f7', label: 'Comercial · sin factura E' },
+  { id: 'f10', label: 'Caducado' },
+] as const
+
 const digits = (value: string) => value.replace(/\D/g, '')
 
 /** Envíos de un remitente. Coincide por CUIT/CUIL parcial (solo dígitos) o por nombre. */
-export function searchByCuit(query: string): readonly BoShipment[] {
+export function searchByCuit(all: readonly BoShipment[], query: string): readonly BoShipment[] {
   const q = query.trim()
   if (q === '') return []
   const qDigits = digits(q)
-  return BO_SHIPMENTS.filter((s) =>
+  return all.filter((s) =>
     qDigits.length > 0
       ? digits(s.sender.cuit).includes(qDigits)
       : s.sender.name.toLowerCase().includes(q.toLowerCase()),
@@ -231,16 +272,12 @@ export function searchByCuit(query: string): readonly BoShipment[] {
 }
 
 /** Envíos registrados entre dos fechas (`aaaa-mm-dd`, ambas incluidas), de todos los remitentes. */
-export function searchByDate(from: string, to: string): readonly BoShipment[] {
+export function searchByDate(all: readonly BoShipment[], from: string, to: string): readonly BoShipment[] {
   if (from === '' || to === '') return []
-  return BO_SHIPMENTS.filter((s) => {
+  return all.filter((s) => {
     const day = s.registeredAt.slice(0, 10)
     return day >= from && day <= to
   })
-}
-
-export function findBoShipment(tracking: string | undefined): BoShipment | undefined {
-  return BO_SHIPMENTS.find((s) => s.tracking === tracking)
 }
 
 /* --- Formatos ------------------------------------------------------------- */

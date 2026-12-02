@@ -8,7 +8,7 @@ import { useActiveUser } from '@/core/session/activeUser'
 import { FlowDiagramOverlay } from '@/devtools/flow-diagram/FlowDiagramOverlay'
 import { cn } from '@/shared/lib/cn'
 import { createDemoShipment } from '@/modules/shipments/store/internationalShipments'
-import { BO_DEMO_CUIT, BO_DEMO_RANGE, BO_SHIPMENTS } from '@/modules/backoffice/data/boShipments'
+import { BO_DEMO_CUIT, BO_DEMO_RANGE, BO_SAMPLE_CASES, BO_SAMPLE_ID } from '@/modules/backoffice/data/boShipments'
 import {
   ALTA_STEPS,
   DEMO_COMMERCIAL_PARAM,
@@ -247,8 +247,6 @@ const APP_HOME: Record<PanelApp, string> = {
   backoffice: '/backoffice/login',
 }
 
-const BO_SAMPLE_TRACKING = BO_SHIPMENTS[0]?.tracking ?? ''
-
 /** Pantallas del Backoffice (Figma BO Impo-Expo, sección `572:11918`). */
 const BO_STEPS = [
   { id: 'login', label: 'Login', to: '/backoffice/login' },
@@ -259,7 +257,7 @@ const BO_STEPS = [
     label: 'Búsqueda por fecha',
     to: `/backoffice/envios?tab=fecha&desde=${BO_DEMO_RANGE.from}&hasta=${BO_DEMO_RANGE.to}`,
   },
-  { id: 'detalle', label: 'Detalle del envío', to: `/backoffice/envios/${BO_SAMPLE_TRACKING}` },
+  { id: 'detalle', label: 'Detalle del envío', to: `/backoffice/envios/${BO_SAMPLE_ID}` },
 ] as const
 
 function currentBoStep(pathname: string, search: string): string | null {
@@ -320,11 +318,39 @@ function BackofficeFlow() {
         </p>
       </section>
 
+      <section className={styles.flow} aria-label="Detalle por caso de ejemplo">
+        <div className={styles.flowHeader}>
+          <h3 className={styles.flowTitle}>Detalle por caso</h3>
+        </div>
+        <ol className={styles.flowSteps}>
+          {BO_SAMPLE_CASES.map((item) => {
+            const active = pathname === `/backoffice/envios/${item.id}`
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className={cn(styles.flowStep, active && styles.flowStepCurrent)}
+                  aria-current={active ? 'page' : undefined}
+                  title={`Abrir el detalle: ${item.label}`}
+                  onClick={() => navigate(`/backoffice/envios/${item.id}`)}
+                >
+                  <span className={styles.flowDot}>{item.id.replace('f', '')}</span>
+                  <span className={styles.flowLabel}>{item.label}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ol>
+        <p className={styles.hint}>
+          Son los mismos envíos de Mi Correo › Mis envíos (mismo ID de Zonos, factura E y costos).
+        </p>
+      </section>
+
       <section className={styles.group}>
         <h3 className={styles.groupTitle}>Datos de ejemplo</h3>
         <p className={styles.hint}>
-          CUIT/CUIL con envíos: {Array.from(new Set(BO_SHIPMENTS.map((s) => s.sender.cuit))).join(' · ')}. Todos los
-          envíos son de noviembre de 2026. El login entra con cualquier usuario.
+          CUIT/CUIL con envíos: {BO_DEMO_CUIT}. Los envíos pagados son de noviembre de 2026. El login entra con
+          cualquier usuario.
         </p>
       </section>
     </>

@@ -22,7 +22,7 @@ import { AppShell } from './AppShell'
  *   `/rotulo/:id`              → rótulo en pestaña nueva, sin layout (D-04).
  *   `/backoffice/login`        → Backoffice internacional: login (BO-INT-EXPO-000).
  *   `/backoffice/envios`       → Histórico de envíos Expo (BO-INT-EXPO-107).
- *   `/backoffice/envios/:tracking` → Detalle del envío en el BO.
+ *   `/backoffice/envios/:id`   → Detalle del envío en el BO (mismo ID que Mis envíos).
  * Cualquier otra URL vuelve al alta nacional.
  */
 export function AppRouter() {
@@ -33,7 +33,7 @@ export function AppRouter() {
       <Route path="backoffice" element={<BackofficeShell />}>
         <Route index element={<Navigate to="/backoffice/login" replace />} />
         <Route path="envios" element={<BoHistoryPage />} />
-        <Route path="envios/:tracking" element={<BoShipmentDetailPage />} />
+        <Route path="envios/:id" element={<BoShipmentDetailPage />} />
         <Route path="*" element={<Navigate to="/backoffice/envios" replace />} />
       </Route>
       <Route element={<AppShell />}>

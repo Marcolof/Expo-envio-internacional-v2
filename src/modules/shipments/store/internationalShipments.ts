@@ -92,6 +92,23 @@ const COMMERCIAL_DETAILS: ShipmentDetails = {
   customsRepresentation: true,
 }
 
+/**
+ * Sin fines comerciales · Ayuda familiar (caso-de-ejemplo.md §7.2, 02/12/2026):
+ * España, 3 artículos, USD 210,00, 5 kg con embalaje → $41.200.
+ */
+const FAMILY_AID_DETAILS: ShipmentDetails = {
+  service: 'Encomienda Internacional',
+  sender: 'Sofía Gómez',
+  articles: [
+    { name: 'Campera de abrigo', code: '62.01', quantity: 2, unitPriceUsd: 60, unitWeightKg: 1.2 },
+    { name: 'Bufanda de lana', code: '61.17', quantity: 3, unitPriceUsd: 15, unitWeightKg: 0.3 },
+    { name: 'Útiles escolares (kit)', code: '48.20', quantity: 3, unitPriceUsd: 15, unitWeightKg: 0.5 },
+  ],
+  measures: '40 × 30 × 30 cm',
+  weightKg: 5,
+  customsRepresentation: true,
+}
+
 export const DEFAULT_DETAILS = GIFT_DETAILS
 
 /** Detalle de la fila, o el de ejemplo según si es comercial (filas viejas sin detalle). */
@@ -134,6 +151,7 @@ const DEST_COMMERCIAL = 'Estados Unidos - Houston'
 
 const GIFT = { originBranch: ORIGIN, recipient: 'Juan Perez', destination: DEST_NO_COMMERCIAL, commercial: false, category: 'Regalo', details: GIFT_DETAILS }
 const COMMERCIAL = { originBranch: ORIGIN, recipient: 'Juan Perez', destination: DEST_COMMERCIAL, commercial: true, category: 'Venta de mercadería', details: COMMERCIAL_DETAILS }
+const FAMILY_AID = { originBranch: ORIGIN, recipient: 'Lucía Pérez', destination: 'España - Madrid', commercial: false, category: 'Ayuda familiar', details: FAMILY_AID_DETAILS }
 
 /**
  * Un caso por estado y tipo de envío: Figma «Mis envíos · todos los estados» (16296:37157,
@@ -152,10 +170,12 @@ const FIGMA_ROWS: readonly InternationalShipmentRow[] = [
   { id: 'f9', date: '26/11/2026', ...COMMERCIAL, zonosId: 'ZN9H1D5S7L2KP', tracking: 'RR967910755AR', status: 'LISTO', readyUntil: '23/12/2026', paid: true, invoiceE: '0001-00012345' },
   { id: 'f10', date: '26/11/2026', ...GIFT, zonosId: 'ZN6R2T9W4K8MP', tracking: 'RR967910755AR', status: 'CADUCADO', paid: true },
   { id: 'f11', date: '26/11/2026', ...COMMERCIAL, zonosId: 'ZN6R2T9W4K8MP', tracking: 'RR967910755AR', status: 'CADUCADO', paid: true },
+  // 02/12/2026: caso Ayuda familiar (caso-de-ejemplo.md §7.2), también visible en el Backoffice.
+  { id: 'f12', date: '27/11/2026', ...FAMILY_AID, zonosId: 'ZN3F8M1C6V5QT', tracking: 'RR967910769AR', status: 'LISTO', readyUntil: '27/12/2026', paid: true },
 ]
 
-// v4 (02/12/2026, D-18): sin la fila de destino sin Zonos; la clave nueva descarta lo guardado antes.
-const STORAGE_KEY = 'micorreo-maqueta:envios-internacionales:v4'
+// v5 (02/12/2026): suma la fila Ayuda familiar; la clave nueva descarta lo guardado antes.
+const STORAGE_KEY = 'micorreo-maqueta:envios-internacionales:v5'
 const listeners = new Set<() => void>()
 
 function load(): readonly InternationalShipmentRow[] {
