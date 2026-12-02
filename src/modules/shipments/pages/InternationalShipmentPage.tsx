@@ -396,6 +396,7 @@ export function InternationalShipmentPage() {
       setDestinationPostalCode('11200')
       setDestinationAddressLines(['Av. 18 de Julio 1234, apto. 5'])
       setSelectedService('EMS_PAQUETERIA')
+      setCustomsRepresentation(true)
     }
   }
 
@@ -435,6 +436,7 @@ export function InternationalShipmentPage() {
     setDestinationPostalCode('')
     setDestinationAddressLines([''])
     setSelectedService(null)
+    setCustomsRepresentation(false)
   }
 
   /** Switch del panel: completa o vacía la pantalla actual sin cambiar de paso. */
@@ -521,6 +523,10 @@ export function InternationalShipmentPage() {
       destinatario.phoneCountryCode === '-1' && chooseText('el código de país del teléfono'),
       emailValue !== '' && !EMAIL_FORMAT.test(emailValue) && 'Revisá el correo electrónico: el formato no es válido.',
       selectedService === null && chooseText('un servicio postal'),
+      // D-23 (02/12/2026): sin aceptar la representación ante Aduana no se puede guardar.
+      featureFlags.CUSTOMS_REPRESENTATION &&
+        !customsRepresentation &&
+        'Aceptá la representación ante Aduana para continuar.',
     ],
   )
 

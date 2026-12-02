@@ -239,6 +239,8 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   const [howToOpen, setHowToOpen] = useState(true)
   const [payPhase, setPayPhase] = useState<'security' | 'mp' | null>(null)
   const [paidBanner, setPaidBanner] = useState<PaidBanner>('ok')
+  /** D-22: entró a Tributos con «Renovar ID declaración»; al confirmar el ID nuevo sigue a Factura E. */
+  const [renewingId, setRenewingId] = useState(false)
   const [invoice, setInvoice] = useState(isDemo ? '0001-00012345' : '')
 
   /** Switch del panel: completa o vacía el ID de declaración y la factura E de ejemplo. */
@@ -338,6 +340,18 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
     if (zonosCheck === 'expired') return setZonosError('expired')
     setZonosError(null)
     updateInternationalShipment(row.id, { zonosId: zonosId.trim() })
+    if (row.paid && renewingId) {
+      // D-22 (02/12/2026): después de renovar el ID no se vuelve a Pago (el pago se conserva).
+      // Con fines comerciales sigue Factura E; sin fines comerciales el envío queda listo.
+      setRenewingId(false)
+      if (row.commercial) {
+        updateInternationalShipment(row.id, { status: 'PENDIENTE_FE' })
+        setView('FACTURA')
+      } else {
+        finish()
+      }
+      return
+    }
     if (row.paid) {
       // D-09: el envío ya estaba pagado; con un ID vigente no se vuelve a pagar.
       // Con fines comerciales sigue faltando la factura E (se carga después del pago, OPEN-GE-05).
@@ -374,6 +388,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
     if (paidBanner === 'id-expired') {
       setZonosId('')
       setZonosError(null)
+      setRenewingId(true)
       setView('TRIBUTOS')
       return
     }
