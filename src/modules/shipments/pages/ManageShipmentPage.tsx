@@ -286,7 +286,6 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   // D-12: el costo se calcula (servicio por tramo de peso + ARCA + representación).
   const cost = shipmentCost(row)
   const POSTAL_PRICE = money(cost.postalPrice)
-  const ARCA_TAX = cost.arcaTax === null ? 'Exento' : money(cost.arcaTax)
   const TOTAL = money(cost.total)
   const MP_TOTAL = `$ ${cost.total.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   /** Lo que se factura en la factura E: el valor declarado de los productos (Figma 16237:36997). */
@@ -731,17 +730,14 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                     <span>{details.service}</span>
                     <span>{POSTAL_PRICE}</span>
                   </p>
+                  {/* D-30: una sola línea de Derechos de exportación (antes «Tributos nacionales (ARCA)») y debajo la tasa. */}
                   <p>
-                    <span>Tributos nacionales (ARCA)</span>
-                    <span>{ARCA_TAX}</span>
+                    <span>Derechos de exportación{row.commercial ? ` (${formatUsd(cost.exportDutyUsd)})` : ''}</span>
+                    <span>{row.commercial ? money(cost.exportDuty) : 'Exento'}</span>
                   </p>
                   <p>
                     <span>Tasa de gestión</span>
                     <span>{money(cost.managementFee)}</span>
-                  </p>
-                  <p>
-                    <span>Derecho de exportación ({formatUsd(cost.exportDutyUsd)})</span>
-                    <span>{money(cost.exportDuty)}</span>
                   </p>
                   <p>
                     <span>Costo de no representación</span>

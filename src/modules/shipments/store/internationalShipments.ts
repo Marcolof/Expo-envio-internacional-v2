@@ -63,7 +63,7 @@ export interface InternationalShipmentRow {
 /**
  * Caso de ejemplo único (carpeta «Envio internacionales figma»,
  * `modules/documentation/caso-de-ejemplo.md`, 30/11 y 01/12/2026).
- * Sin fines comerciales: Uruguay, 3 artículos, USD 450,00, 12 kg → $93.803,27 (D-12, D-20).
+ * Sin fines comerciales: Uruguay, 3 artículos, USD 450,00, 12 kg → $93.800,00 (D-12, D-30).
  */
 const GIFT_DETAILS: ShipmentDetails = {
   service: 'Encomienda Internacional',
@@ -78,7 +78,7 @@ const GIFT_DETAILS: ShipmentDetails = {
   customsRepresentation: true,
 }
 
-/** Con fines comerciales: Estados Unidos, 3 artículos, USD 645,00, 12 kg → $122.828,27 (D-12, D-20). */
+/** Con fines comerciales: Estados Unidos, 3 artículos, USD 645,00, 12 kg → $93.800,00: los derechos de exportación son USD 0,00 por ahora (D-12, D-30). */
 const COMMERCIAL_DETAILS: ShipmentDetails = {
   service: 'Encomienda Internacional',
   sender: 'Sofía Gómez',
@@ -132,7 +132,7 @@ export function shipmentCost(row: InternationalShipmentRow): ShipmentCost {
   return increase === 0 ? cost : { ...cost, postalPrice: cost.postalPrice + increase, total: roundCents(cost.total + increase) }
 }
 
-/** Diferencia de ejemplo al recotizar (Figma 16297:38188: $93.803,27 → $95.203,27). */
+/** Diferencia de ejemplo al recotizar (Figma 16297:38188: $93.800,00 → $95.200,00). */
 export const REQUOTE_INCREASE_ARS = 1400
 
 export const STATUS_LABELS: Record<InternationalShipmentStatus, string> = {

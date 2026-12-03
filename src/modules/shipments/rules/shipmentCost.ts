@@ -3,8 +3,11 @@
  *
  * Regla tomada del HTML de la PM (fuente 3), `TARIFAS`, `tribOf` y `REP_COST`:
  *
- *   total = servicio postal + tributos nacionales (ARCA) + representación ante Aduana
- *         + tasa de gestión + derecho de exportación (D-20, D-28)
+ *   total = servicio postal + derechos de exportación + tasa de gestión
+ *         + representación ante Aduana (D-20, D-28, D-30)
+ *
+ * D-30 (03/12/2026): «Tributos nacionales (ARCA)» del HTML de la PM (4,5 % fijo del valor
+ * declarado) era el mismo concepto que los Derechos de Exportación: se unifica en una sola línea.
  *
  * D-28 (03/12/2026, reglas del cotizador del backend, documentation/fuentes/COTIZADOR-EXPO-BACKEND.md):
  * - Tasa de gestión = 2,7 % de los Derechos de Exportación en pesos, solo con fines comerciales.
@@ -15,8 +18,6 @@
  * - Servicio postal: tarifa por servicio y tramo de peso. En EMS Paquetería se
  *   cobra el mayor entre el peso real y el volumétrico (L × A × H / 6000).
  *   El destino no cambia la tarifa (regla por destino sin definir, F-12/F-13).
- * - Tributos ARCA: sin fines comerciales, exento. Con fines comerciales,
- *   valor declarado en USD × tipo de cambio × 4,5 %.
  * - Representación ante Aduana: sin costo si se elige; si no, cargo fijo.
  * - Los derechos del país de destino NO entran: se prepagan aparte en Zonos.
  *
@@ -44,7 +45,6 @@ export const EXCHANGE_RATE_ARS_PER_USD = 1000
 /** Fecha de ejemplo del tipo de cambio (día hábil anterior). */
 export const EXCHANGE_RATE_DATE = '02/12/2026'
 export const EXCHANGE_RATE_LABEL = 'Cotización USD (BNA billete venta)'
-export const ARCA_TAX_RATE = 0.045
 /** Cargo por continuar sin representación ante Aduana (ejemplo, $16.000). */
 export const NO_REPRESENTATION_COST = 16000
 /** Tasa de gestión administrativa: 2,7 % de los Derechos de Exportación en pesos (D-28, ZP01). */
@@ -66,8 +66,6 @@ export interface ShipmentCostInput {
 
 export interface ShipmentCost {
   readonly postalPrice: number
-  /** null = exento (sin fines comerciales). */
-  readonly arcaTax: number | null
   readonly representationCost: number
   readonly managementFee: number
   readonly exportDutyUsd: number
@@ -99,22 +97,18 @@ export function computeShipmentCost(input: ShipmentCostInput): ShipmentCost {
   const tiers = TARIFFS[input.service] ?? []
   const tier = tiers.find(([maxGrams]) => chargeKg * 1000 <= maxGrams)
   const postalPrice = tier ? tier[1] : 0
-  const arcaTax = input.commercial
-    ? Math.round(input.declaredValueUsd * EXCHANGE_RATE_ARS_PER_USD * ARCA_TAX_RATE)
-    : null
   const representationCost = input.customsRepresentation ? 0 : NO_REPRESENTATION_COST
   const exportDuty = input.commercial ? roundCents(EXPORT_DUTY_USD * EXCHANGE_RATE_ARS_PER_USD) : 0
   const managementFee = input.commercial ? roundCents(exportDuty * MANAGEMENT_FEE_RATE) : 0
   const vat = 0
   return {
     postalPrice,
-    arcaTax,
     representationCost,
     managementFee,
     exportDutyUsd: input.commercial ? EXPORT_DUTY_USD : 0,
     exportDuty,
     vat,
-    total: roundCents(postalPrice + (arcaTax ?? 0) + representationCost + managementFee + exportDuty),
+    total: roundCents(postalPrice + representationCost + managementFee + exportDuty),
     volumetricKg,
     chargeKg,
     usesVolumetric,
