@@ -46,7 +46,7 @@ export const FLOW_NODES: readonly FlowNode[] = [
   { id: 'q-comercial', kind: 'decision', column: 'center', row: 3, label: '¿Envío con fines comerciales?', ref: '§5.5' },
 
   { id: 'categoria-comercial', kind: 'step', column: 'left', row: 4, label: 'Categoría: Envío de mercadería · CUIT habilitado en ARCA', ref: '§5.5 / §5.9' },
-  { id: 'categoria-no-comercial', kind: 'step', column: 'right', row: 4, label: 'Categoría: Regalo, Documento, Muestra comercial o Ayuda familiar', ref: '§5.5' },
+  { id: 'categoria-no-comercial', kind: 'step', column: 'right', row: 4, label: 'Categoría: Regalo, Documento o Ayuda familiar', ref: '§5.5' },
 
   { id: 'q-factura-e', kind: 'decision', column: 'left', row: 5, label: '¿Factura E validada con ARCA?', ref: '§5.9' },
 

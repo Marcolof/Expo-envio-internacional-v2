@@ -37,6 +37,7 @@ import { DestinatarioFields } from '../components/DestinatarioFields'
 import type { DestinatarioValues } from '../components/DestinatarioFields'
 import { DestinoFields } from '../components/DestinoFields'
 import { PostalServiceCard } from '../components/PostalServiceCard'
+import { PACKAGE_MAX_WEIGHT_KG, exceedsInternationalMeasures, serviceAvailability } from '../rules/serviceAvailability'
 import { ARTICLE_KIND_TEXT, articleTotalPriceUsd, articleTotalWeightKg } from '../types/article.types'
 import type { ArticleKind, DeclaredArticle } from '../types/article.types'
 import { POSTAL_SERVICE_DELIVERY_TIMES, POSTAL_SERVICE_LABELS } from '../types/shipment.types'
@@ -86,14 +87,14 @@ const CUSTOMS_OFFICE_REQUIRED_OVER_KG = 2
 
 /**
  * Categorías — Figma DEC-05 (16096:40647 / 16096:40697). Sin fines comerciales:
- * Regalo, Documentos, Ayuda familiar, Muestra comercial. Con fines comerciales:
+ * Regalo, Documentos, Ayuda familiar (sin «Muestra comercial», D-25). Con fines comerciales:
  * «Venta de mercadería», única y no editable.
  */
 const NON_COMMERCIAL_CATEGORIES: readonly SelectOption[] = [
   { value: 'REGALO', label: 'Regalo' },
   { value: 'DOCUMENTO', label: 'Documentos' },
   { value: 'AYUDA_FAMILIAR', label: 'Ayuda familiar' },
-  { value: 'MUESTRA', label: 'Muestra comercial' },
+  // D-25 (03/12/2026): «Muestra comercial» no se ofrece por ahora.
 ]
 
 const COMMERCIAL_CATEGORY = 'MERCADERIA'
@@ -119,15 +120,14 @@ interface DeclarationBlock {
  * ANALISIS-FUNCIONAL.md §3.1 para que quede a la vista, no como decisión
  * silenciosa.
  */
-const PACKAGE_MAX_SIDES_SUM_CM = 90
-const PACKAGE_MAX_SIDE_CM = 60
-const PACKAGE_MAX_WEIGHT_KG = 20
-const SMALL_PACKET_MAX_KG = 2
 /** Divisor del peso aforado (50×40×30 / 6000 = 10 kg, como en Figma 11695:15272). */
 const VOLUMETRIC_DIVISOR = 6000
 
+const PACKAGE_LIGHTER_THAN_CONTENT_ERROR =
+  'El peso total del paquete incluye el contenido y el embalaje. No puede ser menor al peso total del contenido declarado. Revisá el peso ingresado para continuar.'
+/** D-25: límites generales (Encomienda / EMS). Texto propuesto, a validar. */
 const PACKAGE_MEASURES_ERROR =
-  'El peso total del paquete incluye el contenido y el embalaje. No puede ser menor al peso total del contenido declarado. La suma de largo, ancho y alto no puede superar los 90 cm y ningún lado puede superar los 60 cm. Si excede estas medidas, Correo Argentino rechazará el paquete y no podrá ser enviado. Revisá las dimensiones ingresadas para continuar.'
+  'El paquete supera las medidas máximas para envíos internacionales: el lado más largo puede medir hasta 105 cm y el lado más largo más el contorno, hasta 200 cm. Si excede estas medidas, Correo Argentino rechazará el paquete. Revisá las dimensiones ingresadas para continuar.'
 const PACKAGE_WEIGHT_ERROR =
   'El peso del paquete supera el máximo permitido para envíos internacionales. Ingresá un peso de hasta 20 kg para continuar.'
 
@@ -155,19 +155,14 @@ function packageRuleErrors(
   const weight = positiveNumber(packageWeightKg)
   const errors: string[] = []
 
-  // Figma 11695:15321: suma de lados hasta 90 cm y ningún lado mayor a 60 cm.
-  // En Figma la regla de medidas aparece con «Pequeño paquete (Hasta 2kg)»; con
-  // «Encomienda (Hasta 20kg)» solo se valida el peso. Se aplica hasta 2 kg.
-  const isSmallPacket = weight !== null && weight <= SMALL_PACKET_MAX_KG
+  // D-25: el paquete tiene que entrar en algún servicio (lado más largo ≤ 105 cm y lado más
+  // largo + contorno ≤ 200 cm). Los límites de Pequeño Paquete (90 / 60 cm, 14 × 9 cm, 2 kg)
+  // se aplican al elegir el servicio en Destino.
   const measuresExceeded =
-    isSmallPacket &&
-    length !== null &&
-    width !== null &&
-    height !== null &&
-    (length + width + height > PACKAGE_MAX_SIDES_SUM_CM ||
-      [length, width, height].some((side) => side > PACKAGE_MAX_SIDE_CM))
+    length !== null && width !== null && height !== null && exceedsInternationalMeasures([length, width, height])
   const lighterThanContent = weight !== null && weight < declaredContentWeightKg
-  if (measuresExceeded || lighterThanContent) errors.push(PACKAGE_MEASURES_ERROR)
+  if (measuresExceeded) errors.push(PACKAGE_MEASURES_ERROR)
+  if (lighterThanContent) errors.push(PACKAGE_LIGHTER_THAN_CONTENT_ERROR)
   if (weight !== null && weight > PACKAGE_MAX_WEIGHT_KG) errors.push(PACKAGE_WEIGHT_ERROR)
   return errors
 }
@@ -268,6 +263,28 @@ export function InternationalShipmentPage() {
   const { user, featureFlags } = useActiveUser()
 
   const categoryOptions = commercial ? COMMERCIAL_CATEGORIES : NON_COMMERCIAL_CATEGORIES
+
+  /** D-25: servicios según categoría (se ocultan) y según peso / medidas (se deshabilitan). */
+  const serviceSides = ((): readonly [number, number, number] | null => {
+    const l = positiveNumber(lengthCm)
+    const w = positiveNumber(widthCm)
+    const h = positiveNumber(heightCm)
+    return l !== null && w !== null && h !== null ? [l, w, h] : null
+  })()
+  const visibleServices = INTERNATIONAL_SERVICES.map((service) => ({
+    service,
+    ...serviceAvailability(service, {
+      category,
+      commercial,
+      weightKg: positiveNumber(packageWeightKg),
+      sides: serviceSides,
+    }),
+  })).filter((s) => !s.hidden)
+  const selectableServices = visibleServices.filter((s) => s.disabledReason === null).map((s) => s.service).join(',')
+  useEffect(() => {
+    // Si el servicio elegido deja de estar disponible (cambió la categoría, el peso o las medidas), se desmarca.
+    if (selectedService !== null && !selectableServices.split(',').includes(selectedService)) setSelectedService(null)
+  }, [selectableServices, selectedService])
 
   /** País y categoría completos habilitan "Agregar artículo" (ver doc funcional §5.5). */
   const canAddArticle = country !== '-1' && category !== '-1'
@@ -1075,13 +1092,15 @@ export function InternationalShipmentPage() {
                   <h4 className={styles.sectionTitle}>Servicio Postal</h4>
                   <p className={cn(styles.hint, styles.smallText)}>Disponibles según destino y peso declarado</p>
                   <div className={styles.postalServiceList}>
-                    {INTERNATIONAL_SERVICES.map((service) => (
+                    {visibleServices.map(({ service, disabledReason }) => (
                       <PostalServiceCard
                         key={service}
                         name="postal-service"
                         value={service}
                         label={POSTAL_SERVICE_LABELS[service]}
                         description={POSTAL_SERVICE_DELIVERY_TIMES[service]}
+                        disabled={disabledReason !== null}
+                        disabledReason={disabledReason ?? undefined}
                         selected={selectedService === service}
                         onSelect={(value) => setSelectedService(value as InternationalService)}
                       />
