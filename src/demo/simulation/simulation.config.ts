@@ -49,6 +49,9 @@ export interface SimulationGroup {
   readonly controls: readonly SimulationControl[]
 }
 
+/** Grupo del tipo de cuenta: el panel lo muestra aparte, arriba de «Recorrer el flujo». */
+export const ACCOUNT_GROUP_ID = 'tipo-cuenta'
+
 export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
   {
     id: 'cuenta',
@@ -81,31 +84,32 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
     ],
   },
   {
-    id: 'fines-comerciales',
-    title: 'Fines comerciales · ARCA',
+    // D-27: se muestra arriba de «Recorrer el flujo» (no en «En esta pantalla») y solo en el alta.
+    id: ACCOUNT_GROUP_ID,
+    title: 'Tipo de cuenta',
     controls: [
       {
-        id: 'cuentaConCuit',
-        type: 'toggle',
-        label: 'La cuenta tiene CUIT',
-        defaultValue: true,
+        id: 'tipoCuenta',
+        type: 'select',
+        label: 'Tipo de cuenta',
+        options: [
+          { value: 'consumidor', label: 'Consumidor final · DNI validado en RENAPER' },
+          { value: 'empresa', label: 'Empresa · requiere CUIT' },
+        ],
+        defaultValue: 'empresa',
         routes: ['/internacional'],
-        steps: ['DECLARACION'],
-        howToTest: 'Activá «Envío con fines comerciales» en el paso 1.',
+        steps: ['DECLARACION', 'PAQUETE', 'ORIGEN', 'DESTINO'],
+        howToTest: 'Activá «Envío con fines comerciales» en el paso 1: consumidor final ve «Cuenta con CUIT requerida».',
         ready: true,
       },
       {
-        id: 'arcaCuit',
-        type: 'select',
-        label: 'Validación del CUIT en ARCA',
-        options: [
-          { value: 'ok', label: 'CUIT habilitado (CFC)' },
-          { value: 'no', label: 'CUIT no habilitado' },
-        ],
-        defaultValue: 'ok',
+        id: 'arcaValidado',
+        type: 'toggle',
+        label: 'CUIT validado en ARCA',
+        defaultValue: true,
         routes: ['/internacional'],
-        steps: ['DECLARACION'],
-        howToTest: 'Activá «Envío con fines comerciales» en el paso 1.',
+        steps: ['DECLARACION', 'PAQUETE', 'ORIGEN', 'DESTINO'],
+        howToTest: 'Apagado, al activar fines comerciales se ve «Inscripción en ARCA requerida».',
         ready: true,
       },
     ],

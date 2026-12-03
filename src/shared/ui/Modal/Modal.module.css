@@ -81,6 +81,11 @@
   color: var(--text-primary);
 }
 
+/* `centered`: título y cuerpo centrados (modales de aviso de Figma, p. ej. 11695:15657). */
+.titleCentered {
+  text-align: center;
+}
+
 /* --- Cuerpo ------------------------------------------------------------- */
 
 .body {

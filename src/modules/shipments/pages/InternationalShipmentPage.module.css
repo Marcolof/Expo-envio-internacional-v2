@@ -377,3 +377,16 @@
     top: calc(var(--header-height) + var(--space-6));
   }
 }
+
+/* D-27: modal «Cuenta con CUIT requerida» / «Inscripción en ARCA requerida» (Figma 11695:15656 / 15657). */
+.blockModalText {
+  margin: 0;
+  text-align: center;
+}
+
+.blockModalActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  width: 100%;
+}

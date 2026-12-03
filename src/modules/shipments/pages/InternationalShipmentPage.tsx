@@ -13,6 +13,7 @@ import { Button } from '@/shared/ui/Button'
 import { Checkbox } from '@/shared/ui/Checkbox'
 import { EmptyState } from '@/shared/ui/EmptyState'
 import { Input } from '@/shared/ui/Input'
+import { Modal } from '@/shared/ui/Modal'
 import { Select } from '@/shared/ui/Select'
 import { Switch } from '@/shared/ui/Switch'
 // Simulación de la maqueta (ARCA). No forma parte del producto.
@@ -216,6 +217,12 @@ export function InternationalShipmentPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [step, setStep] = useState<InternationalWizardStep>('DECLARACION')
+  /** D-26: paso más avanzado alcanzado; hasta ahí el stepper del Resumen es navegable. */
+  const [reachedStep, setReachedStep] = useState<InternationalWizardStep>('DECLARACION')
+  useEffect(() => {
+    const order: readonly InternationalWizardStep[] = ['DECLARACION', 'PAQUETE', 'ORIGEN', 'DESTINO']
+    setReachedStep((current) => (order.indexOf(step) > order.indexOf(current) ? step : current))
+  }, [step])
   /** Figma 14469:65168: el modal informativo es lo primero que se ve al entrar. */
   const [isInfoModalOpen, setInfoModalOpen] = useState(true)
   const [isCommercialInfoOpen, setCommercialInfoOpen] = useState(false)
@@ -227,8 +234,14 @@ export function InternationalShipmentPage() {
   } | null>(null)
   const [validatingCuit, setValidatingCuit] = useState(false)
   const arcaTimer = useRef<number | null>(null)
-  const accountHasCuit = useSimulated<boolean>('cuentaConCuit')
-  const arcaCuit = useSimulated<string>('arcaCuit')
+  /**
+   * D-27 (03/12/2026): tipo de cuenta, desde el panel de la maqueta. Consumidor final (DNI
+   * validado en RENAPER) no puede hacer envíos con fines comerciales; empresa (CUIT) puede
+   * solo si el CUIT está validado en ARCA.
+   */
+  const accountType = useSimulated<string>('tipoCuenta')
+  const arcaValidated = useSimulated<boolean>('arcaValidado')
+  const accountHasCuit = accountType === 'empresa'
   const contentCheck = useSimulated<string>('zonosArticulos')
   useEffect(
     () => () => {
@@ -668,7 +681,7 @@ export function InternationalShipmentPage() {
   }
 
   const finishCommercialValidation = () => {
-    if (arcaCuit !== 'ok') {
+    if (!arcaValidated) {
       setCommercialBlock({
         title: 'Inscripción en ARCA requerida',
         text: 'Para realizar envíos con fines comerciales, el CUIT asociado a la cuenta debe estar habilitado para envíos al exterior en ARCA. Para continuar con el envío, deberás realizar la gestión correspondiente.',
@@ -791,11 +804,7 @@ export function InternationalShipmentPage() {
                       <ChevronRightIcon />
                     </button>
 
-                    {commercialBlock !== null && (
-                      <Alert tone="warning" title={commercialBlock.title} onDismiss={() => setCommercialBlock(null)}>
-                        {commercialBlock.text}
-                      </Alert>
-                    )}
+
 
                     <p className={styles.hint}>Detallá la categoría del envío y el contenido del paquete.</p>
 
@@ -1146,6 +1155,11 @@ export function InternationalShipmentPage() {
               <InternationalSummary
                 className={styles.summarySticky}
                 currentStep={STEP_LABELS[step]}
+                reachedStep={STEP_LABELS[reachedStep]}
+                onStepSelect={(label) => {
+                  const target = (Object.keys(STEP_LABELS) as InternationalWizardStep[]).find((k) => STEP_LABELS[k] === label)
+                  if (target !== undefined) setStep(target)
+                }}
                 /* El pago se habilita al elegir servicio postal (paso Destino),
                    misma regla que el flujo nacional. */
                 onPay={step === 'DESTINO' ? handleGuardar : undefined}
@@ -1207,6 +1221,27 @@ export function InternationalShipmentPage() {
           )}
         </div>
       </div>
+
+      {/* D-27: sin CUIT (consumidor final) → Figma 11695:15656; CUIT sin validar en ARCA → 11695:15657. */}
+      <Modal
+        isOpen={commercialBlock !== null}
+        onClose={() => setCommercialBlock(null)}
+        title={commercialBlock?.title}
+        size="md"
+        centered
+        footer={
+          <div className={styles.blockModalActions}>
+            <Button variant="secondary" fullWidth onClick={() => setCommercialBlock(null)}>
+              Cancelar
+            </Button>
+            <Button variant="primary" fullWidth onClick={() => setCommercialBlock(null)}>
+              Entendido
+            </Button>
+          </div>
+        }
+      >
+        <p className={styles.blockModalText}>{commercialBlock?.text}</p>
+      </Modal>
 
       <InternationalInfoModal isOpen={isInfoModalOpen} onClose={() => setInfoModalOpen(false)} />
       <InternationalInfoModal

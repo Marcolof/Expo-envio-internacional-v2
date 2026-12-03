@@ -20,7 +20,7 @@ import {
   useFlowStep,
 } from './flow/flowProgress'
 import type { FlowStepId } from './flow/flowProgress'
-import { SIMULATION_GROUPS, controlAppliesTo, useSimulation } from './simulation'
+import { ACCOUNT_GROUP_ID, SIMULATION_GROUPS, controlAppliesTo, useSimulation } from './simulation'
 import type { SimulationControl, SimulationGroup } from './simulation'
 import { DEFAULT_SIMULATION } from './simulation/simulation.config'
 import styles from './SimulationPanel.module.css'
@@ -163,6 +163,28 @@ function AutofillSwitch() {
  * Stepper del flujo: cada paso es clickeable y abre esa pantalla con los datos
  * necesarios para seguir ya cargados. «Con fines comerciales» suma Factura E (D-11).
  */
+/**
+ * D-27 (03/12/2026): tipo de cuenta, arriba de «Recorrer el flujo». Solo se ve en el alta
+ * (Declaración a Destino): después el tipo de cuenta no tiene efecto, porque Mis envíos y
+ * Gestionar muestran ejemplos con y sin fines comerciales. El switch de ARCA aparece solo
+ * para «Empresa».
+ */
+function AccountBlock() {
+  const current = useFlowStep()
+  const { values } = useSimulation()
+  const group = SIMULATION_GROUPS.find((g) => g.id === ACCOUNT_GROUP_ID)
+  if (group === undefined || current === null || !ALTA_STEPS.includes(current)) return null
+  const controls = group.controls.filter((c) => c.id !== 'arcaValidado' || values.tipoCuenta === 'empresa')
+  return (
+    <section className={styles.group} aria-label="Tipo de cuenta">
+      <h3 className={styles.groupTitle}>{group.title}</h3>
+      {controls.map((control) => (
+        <ControlRow key={control.id} control={control} />
+      ))}
+    </section>
+  )
+}
+
 function FlowStepper() {
   const navigate = useNavigate()
   const current = useFlowStep()
@@ -435,8 +457,9 @@ export function SimulationPanel() {
   }, [open, cancelClose])
 
   // Por pantalla: varias pantallas de Gestionar comparten ruta, así que también cuenta el paso visible.
-  const here = SIMULATION_GROUPS.filter((group) => group.controls.some((c) => controlAppliesTo(c, pathname, step)))
-  const elsewhere = SIMULATION_GROUPS.filter((group) => !here.includes(group))
+  const listed = SIMULATION_GROUPS.filter((group) => group.id !== ACCOUNT_GROUP_ID)
+  const here = listed.filter((group) => group.controls.some((c) => controlAppliesTo(c, pathname, step)))
+  const elsewhere = listed.filter((group) => !here.includes(group))
 
   return (
     <div
@@ -507,6 +530,7 @@ export function SimulationPanel() {
           )}
 
           <div className={styles.body}>
+            <AccountBlock />
             <FlowStepper />
 
             <p className={styles.sectionLabel}>En esta pantalla</p>

@@ -114,7 +114,7 @@ export function Modal({
         )}
 
         {title !== undefined && (
-          <h5 id={titleId} className={styles.title}>
+          <h5 id={titleId} className={cn(styles.title, centered && styles.titleCentered)}>
             {title}
           </h5>
         )}

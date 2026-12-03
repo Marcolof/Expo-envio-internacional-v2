@@ -74,6 +74,9 @@ function Section({ title, open, onToggle, rows }: SectionProps) {
 export interface InternationalSummaryProps {
   /** Paso en curso, para el stepper. */
   readonly currentStep?: InternationalStep
+  /** Paso más avanzado alcanzado: hasta ahí el stepper es navegable (D-26). */
+  readonly reachedStep?: InternationalStep
+  readonly onStepSelect?: (step: InternationalStep) => void
   /** Sin handler, "Guardar" queda deshabilitado (Figma 11695:15224). El pago pasó a Gestionar. */
   readonly onPay?: () => void
   /** Filas de Declaración con los datos cargados (Figma 11695:15088). */
@@ -91,6 +94,8 @@ export interface InternationalSummaryProps {
  */
 export function InternationalSummary({
   currentStep = 'Declaración',
+  reachedStep,
+  onStepSelect,
   onPay,
   declarationRows = DECLARACION_ROWS,
   packageRows,
@@ -116,7 +121,7 @@ export function InternationalSummary({
 
   return (
     <div className={cn(styles.card, className)}>
-      <InternationalStepper current={currentStep} />
+      <InternationalStepper current={currentStep} reached={reachedStep} onSelect={onStepSelect} />
 
       <div className={styles.info}>
         <p className={styles.heading}>Resumen</p>
