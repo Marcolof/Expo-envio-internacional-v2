@@ -277,7 +277,7 @@ export function InternationalShipmentPage() {
 
   const categoryOptions = commercial ? COMMERCIAL_CATEGORIES : NON_COMMERCIAL_CATEGORIES
 
-  /** D-25: servicios según categoría (se ocultan) y según peso / medidas (se deshabilitan). */
+  /** D-25: solo se muestran los servicios que corresponden a la categoría y admiten el peso y las medidas. */
   const serviceSides = ((): readonly [number, number, number] | null => {
     const l = positiveNumber(lengthCm)
     const w = positiveNumber(widthCm)
@@ -292,8 +292,9 @@ export function InternationalShipmentPage() {
       weightKg: positiveNumber(packageWeightKg),
       sides: serviceSides,
     }),
-  })).filter((s) => !s.hidden)
-  const selectableServices = visibleServices.filter((s) => s.disabledReason === null).map((s) => s.service).join(',')
+  })).filter((s) => !s.hidden && s.disabledReason === null)
+  // D-25 (ajuste 03/12): solo se muestran los servicios que cumplen con la categoría, el peso y las medidas.
+  const selectableServices = visibleServices.map((s) => s.service).join(',')
   useEffect(() => {
     // Si el servicio elegido deja de estar disponible (cambió la categoría, el peso o las medidas), se desmarca.
     if (selectedService !== null && !selectableServices.split(',').includes(selectedService)) setSelectedService(null)
@@ -1101,6 +1102,11 @@ export function InternationalShipmentPage() {
                   <h4 className={styles.sectionTitle}>Servicio Postal</h4>
                   <p className={cn(styles.hint, styles.smallText)}>Disponibles según destino y peso declarado</p>
                   <div className={styles.postalServiceList}>
+                    {visibleServices.length === 0 && (
+                      <p className={cn(styles.hint, styles.smallText)}>
+                        No hay servicios postales disponibles para este paquete. Revisá la categoría, el peso y las medidas.
+                      </p>
+                    )}
                     {visibleServices.map(({ service, disabledReason }) => (
                       <PostalServiceCard
                         key={service}
