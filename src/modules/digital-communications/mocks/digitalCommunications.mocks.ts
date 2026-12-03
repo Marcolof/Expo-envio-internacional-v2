@@ -102,7 +102,7 @@ export const digitalCommunicationsMock: readonly DigitalCommunication[] = [
   {
     id: 'com-001',
     subject: 'Confirmación de alta del servicio de Comunicaciones Digitales',
-    recipient: 'Loforte Encomiendas SRL — CUIT 20-12345678-9',
+    recipient: 'Ríos Encomiendas SRL — CUIT 20-12345678-9',
     sentAt: '2026-03-19T10:00:00-03:00',
     state: 'LEIDA',
     trackingCode: 'CDG-2026-000104',

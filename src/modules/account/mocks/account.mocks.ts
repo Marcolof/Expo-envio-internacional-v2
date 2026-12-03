@@ -77,12 +77,12 @@ export const ASSIGNABLE_PERMISSIONS: readonly Permission[] = [
 
 export const MOCK_PROFILE: AccountProfile = {
   id: 'acc-001',
-  firstName: 'Marco',
-  lastName: 'Loforte',
-  email: 'marco.loforte@ejemplo.com.ar',
+  firstName: 'Sofía',
+  lastName: 'Ríos',
+  email: 'sofia.rios@ejemplo.com.ar',
   phone: '+54 9 351 512-3456',
   cuit: '30-71234567-1',
-  businessName: 'Loforte Encomiendas SRL',
+  businessName: 'Ríos Encomiendas SRL',
   accountType: 'EMPRESA',
   arcaEnabledForExport: true,
 }
@@ -139,9 +139,9 @@ export const MOCK_ADDRESSES: readonly Address[] = [
 export const MOCK_USERS: readonly AccountUser[] = [
   {
     id: 'usr-001',
-    firstName: 'Marco',
-    lastName: 'Loforte',
-    email: 'marco.loforte@ejemplo.com.ar',
+    firstName: 'Sofía',
+    lastName: 'Ríos',
+    email: 'sofia.rios@ejemplo.com.ar',
     role: 'ACCOUNT_OWNER',
     permissions: PERMISSIONS,
     isOwner: true,

@@ -60,12 +60,12 @@ export function effectivePermissions(user: CurrentUser): ReadonlySet<Permission>
 export const DEMO_USERS: readonly CurrentUser[] = [
   {
     id: 'usr-001',
-    firstName: 'Marco',
-    lastName: 'Loforte',
-    email: 'marco.loforte@ejemplo.com.ar',
+    firstName: 'Sofía',
+    lastName: 'Ríos',
+    email: 'sofia.rios@ejemplo.com.ar',
     cuit: '20-12345678-9',
     role: 'ACCOUNT_OWNER',
-    accountName: 'Loforte Encomiendas SRL',
+    accountName: 'Ríos Encomiendas SRL',
     permissionOverrides: {},
   },
   {
@@ -75,7 +75,7 @@ export const DEMO_USERS: readonly CurrentUser[] = [
     email: 'carla.gimenez@ejemplo.com.ar',
     cuit: '20-12345678-9',
     role: 'OPERATOR_WITH_PAYMENT',
-    accountName: 'Loforte Encomiendas SRL',
+    accountName: 'Ríos Encomiendas SRL',
     permissionOverrides: {},
   },
   {
@@ -85,7 +85,7 @@ export const DEMO_USERS: readonly CurrentUser[] = [
     email: 'diego.ferreyra@ejemplo.com.ar',
     cuit: '20-12345678-9',
     role: 'OPERATOR_WITHOUT_PAYMENT',
-    accountName: 'Loforte Encomiendas SRL',
+    accountName: 'Ríos Encomiendas SRL',
     permissionOverrides: {},
   },
   {
@@ -95,14 +95,14 @@ export const DEMO_USERS: readonly CurrentUser[] = [
     email: 'lucia.sosa@ejemplo.com.ar',
     cuit: '20-12345678-9',
     role: 'READ_ONLY',
-    accountName: 'Loforte Encomiendas SRL',
+    accountName: 'Ríos Encomiendas SRL',
     permissionOverrides: {},
   },
 ]
 
 /**
- * Usuario por defecto: el titular. Coincide con "Hola, Marco" del HTML de
- * referencia, para que la primera pantalla se vea igual que el original.
+ * Usuario por defecto: el titular, Sofía Ríos (usuario demo; el HTML de
+ * referencia de la PM saluda con otro nombre).
  */
 export const DEFAULT_USER: CurrentUser = DEMO_USERS[0] as CurrentUser
 

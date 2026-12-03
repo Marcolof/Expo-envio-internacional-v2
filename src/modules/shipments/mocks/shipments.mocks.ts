@@ -123,7 +123,7 @@ export const SHIPMENT_PENDING_EDITABLE: Shipment = {
   originKind: 'PICKUP',
   deliveryKind: 'DOMICILIO',
   origin: {
-    name: 'Loforte Encomiendas SRL',
+    name: 'Ríos Encomiendas SRL',
     addressLine: 'Benjamín Matienzo 5548, Córdoba, CORDOBA',
     city: 'Córdoba',
     province: 'CORDOBA',
@@ -156,7 +156,7 @@ export const SHIPMENT_PAID_PREIMPOSITION: Shipment = {
   originKind: 'SUCURSAL',
   deliveryKind: 'SUCURSAL',
   origin: {
-    name: 'Loforte Encomiendas SRL',
+    name: 'Ríos Encomiendas SRL',
     addressLine: 'CORDOBA CENTRO',
     branchCode: 'X3001',
     branchName: 'CORDOBA CENTRO',
@@ -192,7 +192,7 @@ export const SHIPMENT_IMPOSED: Shipment = {
   originKind: 'SUCURSAL',
   deliveryKind: 'DOMICILIO',
   origin: {
-    name: 'Loforte Encomiendas SRL',
+    name: 'Ríos Encomiendas SRL',
     addressLine: 'CORDOBA CENTRO',
     branchCode: 'X3001',
     branchName: 'CORDOBA CENTRO',
@@ -224,7 +224,7 @@ export const SHIPMENT_INTERNATIONAL_COMMERCIAL: Shipment = {
   originKind: 'SUCURSAL',
   deliveryKind: 'DOMICILIO',
   origin: {
-    name: 'Loforte Encomiendas SRL',
+    name: 'Ríos Encomiendas SRL',
     addressLine: 'CABA RETIRO',
     branchCode: 'C1001',
     branchName: 'CABA RETIRO',
@@ -256,7 +256,7 @@ export const SHIPMENT_DELIVERED: Shipment = {
   originKind: 'PICKUP',
   deliveryKind: 'DOMICILIO',
   origin: {
-    name: 'Loforte Encomiendas SRL',
+    name: 'Ríos Encomiendas SRL',
     addressLine: 'Benjamín Matienzo 5548, Córdoba, CORDOBA',
     city: 'Córdoba',
     province: 'CORDOBA',
