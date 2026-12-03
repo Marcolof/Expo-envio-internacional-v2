@@ -653,3 +653,9 @@
     padding: 24px 16px;
   }
 }
+
+/* D-34: medio de pago deshabilitado (envío pago con el ID caducado, Figma 16280:45801). */
+.payMethodDisabled {
+  color: var(--text-disabled, #a3a3a3);
+  cursor: not-allowed;
+}

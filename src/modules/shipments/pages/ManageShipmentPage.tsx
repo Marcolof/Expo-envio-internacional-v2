@@ -269,7 +269,13 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   const [zonosError, setZonosError] = useState<ZonosError>(row.status === 'CADUCADO' ? 'expired' : null)
   const [howToOpen, setHowToOpen] = useState(true)
   const [payPhase, setPayPhase] = useState<'security' | 'mp' | null>(null)
-  const [paidBanner, setPaidBanner] = useState<PaidBanner>('ok')
+  // Figma 16280:45801 / 16279:40128 (D-34): envío pago con el ID de Zonos caducado. Pago muestra el
+  // aviso rojo con «Renovar ID declaración» en lugar de «Envío pagado».
+  const [paidBanner, setPaidBanner] = useState<PaidBanner>(
+    row.paid && row.status === 'CADUCADO' ? 'id-expired' : 'ok',
+  )
+  /** D-34: Factura E con el ID caducado. «Finalizar» muestra el aviso y no se confirma el envío. */
+  const [invoiceIdExpired, setInvoiceIdExpired] = useState(false)
   /** D-22: entró a Tributos con «Renovar ID declaración»; al confirmar el ID nuevo sigue a Factura E. */
   const [renewingId, setRenewingId] = useState(false)
   const [invoice, setInvoice] = useState(isDemo ? '0001-00012345' : '')
@@ -370,6 +376,10 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
     if (zonosCheck === 'expired') return setZonosError('expired')
     setZonosError(null)
     updateInternationalShipment(row.id, { zonosId: zonosId.trim() })
+    if (row.paid) {
+      setPaidBanner('kept')
+      setInvoiceIdExpired(false)
+    }
     if (row.paid && renewingId) {
       // D-22 (02/12/2026): después de renovar el ID no se vuelve a Pago (el pago se conserva).
       // Con fines comerciales sigue Factura E; sin fines comerciales el envío queda listo.
@@ -414,14 +424,22 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
     setView('PAGADO')
   }
 
+  /**
+   * «Renovar ID declaración» (Pago y Factura E): vuelve a Tributos en el estado «ID de declaración
+   * caducado» (Figma 16280:45843), con el ID vencido marcado, para cargar uno nuevo (D-22, D-34).
+   */
+  const renewZonosId = () => {
+    setZonosId(row.zonosId ?? '')
+    setZonosError('expired')
+    setRenewingId(true)
+    setPayPhase(null)
+    setView('TRIBUTOS')
+  }
+
   const handlePaidNext = () => {
-    if (paidBanner === 'id-expired') {
-      setZonosId('')
-      setZonosError(null)
-      setRenewingId(true)
-      setView('TRIBUTOS')
-      return
-    }
+    // D-34: con fines comerciales, «Siguiente» lleva a Factura E aunque el ID esté caducado;
+    // ahí «Finalizar» avisa que hay que renovarlo. Sin fines comerciales, renueva el ID.
+    if (paidBanner === 'id-expired') return row.commercial ? setView('FACTURA') : renewZonosId()
     // Caducado con fines comerciales: después del pago conservado sigue la factura E (Figma 16297:38599).
     if (row.commercial && (paidBanner === 'ok' || paidBanner === 'kept')) return setView('FACTURA')
     finish()
@@ -434,6 +452,8 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
     if (!INVOICE_FORMAT.test(number)) return setInvoiceError(invoiceErrorFor('format', number, DECLARED_USD))
     if (invoiceCheck !== 'ok') return setInvoiceError(invoiceErrorFor(invoiceCheck, number, DECLARED_USD))
     setInvoiceError(null)
+    // D-34: con el ID de Zonos caducado no se puede confirmar el envío (Figma 16432:40098).
+    if (paidBanner === 'id-expired') return setInvoiceIdExpired(true)
     updateInternationalShipment(row.id, { invoiceE: number })
     finish()
   }
@@ -752,11 +772,12 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
 
               <div className={styles.payRow}>
                 {/* G-11: en el estado pagado el selector no se muestra (Figma lo deja, deshabilitado). */}
-                {view === 'PAGO' ? (
+                {view === 'PAGO' || paidBanner === 'id-expired' ? (
                   <div>
                     <p className={styles.payTitle}>Seleccioná un medio de pago</p>
-                    <label className={styles.payMethod}>
-                      <input type="radio" name="pay-method" defaultChecked />
+                    {/* D-34: con el ID caducado el envío ya está pago; Figma deja el selector deshabilitado. */}
+                    <label className={cn(styles.payMethod, view === 'PAGADO' && styles.payMethodDisabled)}>
+                      <input type="radio" name="pay-method" defaultChecked disabled={view === 'PAGADO'} />
                       Mercado Pago
                     </label>
                   </div>
@@ -806,7 +827,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                   tone="danger"
                   title="ID declaración de Zonos vencido (incorrecto)"
                   action={
-                    <button type="button" className={styles.alertAction} onClick={handlePaidNext}>
+                    <button type="button" className={styles.alertAction} onClick={renewZonosId}>
                       Renovar ID declaración <span aria-hidden="true">›</span>
                     </button>
                   }
@@ -834,6 +855,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                   onChange={(event) => {
                     setInvoice(event.currentTarget.value)
                     setInvoiceError(null)
+                    setInvoiceIdExpired(false)
                   }}
                 />
               </div>
@@ -855,6 +877,21 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                   {invoiceError.text}
                 </Alert>
               )}
+              {/* D-34 (Figma 16432:40098): «Finalizar» con el ID de Zonos caducado. Texto propuesto. */}
+              {invoiceError === null && invoiceIdExpired && (
+                <Alert
+                  tone="danger"
+                  title="ID declaración de Zonos vencido (incorrecto)"
+                  action={
+                    <button type="button" className={styles.alertAction} onClick={renewZonosId}>
+                      Renovar ID declaración <span aria-hidden="true">›</span>
+                    </button>
+                  }
+                >
+                  Para finalizar, ingresá un nuevo ID de declaración. No tenés que volver a pagar el envío: tu pago se
+                  mantiene.
+                </Alert>
+              )}
             </section>
           )}
 
@@ -863,7 +900,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
               Cancelar
             </Button>
             <div className={styles.actionsEnd}>
-              {view === 'PAGO' && (
+              {(view === 'PAGO' || (view === 'PAGADO' && paidBanner === 'id-expired')) && (
                 <Button variant="secondary" size="step" onClick={() => setView('TRIBUTOS')}>
                   Atrás
                 </Button>
