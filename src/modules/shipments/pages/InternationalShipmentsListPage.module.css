@@ -233,3 +233,11 @@
   margin: 0;
   text-align: center;
 }
+
+/* D-29: botones del modal de Arrepentimiento, mismo ancho. */
+.modalActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  width: 100%;
+}

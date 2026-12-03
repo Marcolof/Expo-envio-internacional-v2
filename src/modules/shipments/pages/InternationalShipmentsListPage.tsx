@@ -39,16 +39,22 @@ function CopyIcon() {
   )
 }
 
-/** Menú de tres puntos (HTML de la PM v2): Ver detalle, Modificar y Eliminar. */
+/**
+ * Menú de tres puntos (HTML de la PM v2): Ver detalle, Modificar, Arrepentimiento y Eliminar.
+ * D-29 (03/12/2026): «Arrepentimiento» abre su modal; solo envíos pagados (supuesto: la
+ * devolución es del pago).
+ */
 function RowMenu({
   row,
   onDetail,
   onModify,
+  onRepent,
   onDelete,
 }: {
   readonly row: InternationalShipmentRow
   readonly onDetail: () => void
   readonly onModify: () => void
+  readonly onRepent: () => void
   readonly onDelete: () => void
 }) {
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null)
@@ -115,6 +121,7 @@ function RowMenu({
           <div ref={menuRef} className={styles.menu} role="menu" style={{ top: position.top, left: position.left }}>
             {item('Ver detalle', true, onDetail)}
             {item('Modificar', canModify(row), onModify, 'Solo sin pago, sin ID de Zonos y sin factura E.')}
+            {item('Arrepentimiento', row.paid, onRepent, 'Solo envíos pagados.')}
             {item('Eliminar', canDelete(row), onDelete, 'Solo envíos sin pago.')}
           </div>,
           document.body,
@@ -177,6 +184,7 @@ export function InternationalShipmentsListPage() {
   const [labelModalOpen, setLabelModalOpen] = useState(false)
   useEffect(() => setFlowStep('MIS_ENVIOS'), [])
   const [toDelete, setToDelete] = useState<InternationalShipmentRow | null>(null)
+  const [toRepent, setToRepent] = useState<InternationalShipmentRow | null>(null)
 
   const createLabel = (row: InternationalShipmentRow) => {
     window.open(`/rotulo/${row.id}`, '_blank', 'noopener')
@@ -230,6 +238,7 @@ export function InternationalShipmentsListPage() {
                     row={row}
                     onDetail={() => showToast('«Ver detalle» todavía no está en el prototipo.', 'info')}
                     onModify={() => navigate('/internacional')}
+                    onRepent={() => setToRepent(row)}
                     onDelete={() => setToDelete(row)}
                   />
                 </td>
@@ -294,6 +303,37 @@ export function InternationalShipmentsListPage() {
         }
       >
         <p className={styles.modalText}>Mientras procesamos tus rótulos, podés seguir operando con normalidad</p>
+      </Modal>
+
+      {/* D-29: Arrepentimiento (imagen de referencia del usuario). «Arrepentirme» va como botón secundario. */}
+      <Modal
+        isOpen={toRepent !== null}
+        onClose={() => setToRepent(null)}
+        title="Arrepentimiento"
+        size="md"
+        centered
+        footer={
+          <div className={styles.modalActions}>
+            <Button variant="primary" fullWidth onClick={() => setToRepent(null)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="secondary"
+              fullWidth
+              onClick={() => {
+                setToRepent(null)
+                showToast('Recibimos tu solicitud de arrepentimiento. Te avisaremos cuando procesemos la devolución.', 'success')
+              }}
+            >
+              Arrepentirme
+            </Button>
+          </div>
+        }
+      >
+        <p className={styles.modalText}>
+          Procesaremos tu devolución del envío a {toRepent?.recipient} · {toRepent?.destination}
+          {toRepent?.tracking ? ` (N° de seguimiento ${toRepent.tracking})` : ''}.
+        </p>
       </Modal>
 
       <ConfirmDialog
