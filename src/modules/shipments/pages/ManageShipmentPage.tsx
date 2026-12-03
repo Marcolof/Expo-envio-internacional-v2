@@ -27,6 +27,20 @@ import { formatCurrency, formatUsd, formatWeightKg } from '@/shared/lib/formatCu
 import styles from './ManageShipmentPage.module.css'
 
 /**
+ * La barra de scroll de «Datos para declarar» arranca debajo del encabezado (Figma 16419:39388).
+ * El encabezado puede ocupar dos líneas en pantallas angostas: se mide y se pasa a la CSS.
+ */
+function trackZonosHeadHeight(thead: HTMLTableSectionElement | null) {
+  const scroller = thead?.closest('div')
+  if (thead == null || scroller == null) return
+  const observer = new ResizeObserver(() => {
+    scroller.style.setProperty('--zonos-head-height', `${thead.getBoundingClientRect().height}px`)
+  })
+  observer.observe(thead)
+  return () => observer.disconnect()
+}
+
+/**
  * Gestionar — Figma 15954:38518. Stepper «Stepper gestionar» (D-02):
  * Tributos · Pago · Factura E. El rótulo no es un paso (D-03).
  *
@@ -581,7 +595,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                 </p>
                 <div className={cn(styles.zonosTableWrap, zonosItems.length > 5 && styles.zonosTableScroll)}>
                   <table className={styles.zonosTable}>
-                    <thead>
+                    <thead ref={trackZonosHeadHeight}>
                       <tr>
                         <th>Artículo</th>
                         <th>Posición arancelaria</th>
