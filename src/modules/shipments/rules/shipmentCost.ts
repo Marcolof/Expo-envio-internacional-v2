@@ -4,7 +4,13 @@
  * Regla tomada del HTML de la PM (fuente 3), `TARIFAS`, `tribOf` y `REP_COST`:
  *
  *   total = servicio postal + tributos nacionales (ARCA) + representación ante Aduana
- *         + tasa de gestión + derecho de exportación + IVA 21 % de la tasa (D-20)
+ *         + tasa de gestión + derecho de exportación (D-20, D-28)
+ *
+ * D-28 (03/12/2026, reglas del cotizador del backend, documentation/fuentes/COTIZADOR-EXPO-BACKEND.md):
+ * - Tasa de gestión = 2,7 % de los Derechos de Exportación en pesos, solo con fines comerciales.
+ * - La tasa está exenta de IVA.
+ * - Tipo de cambio: BNA billete venta del día hábil anterior.
+ * - Derechos de Exportación: lo que muestra el modal de artículo (USD 0,00 por ahora).
  *
  * - Servicio postal: tarifa por servicio y tramo de peso. En EMS Paquetería se
  *   cobra el mayor entre el peso real y el volumétrico (L × A × H / 6000).
@@ -33,16 +39,17 @@ const TARIFFS: Record<string, readonly (readonly [number, number])[]> = {
 /** Servicios que cobran por el mayor entre peso real y volumétrico (PAQ-04). */
 const VOLUMETRIC_SERVICES = new Set(['EMS Paquetería'])
 export const VOLUMETRIC_DIVISOR = 6000
-/** Tipo de cambio de ejemplo del HTML de la PM. */
+/** Tipo de cambio de ejemplo: BNA billete venta del día hábil anterior (D-28). */
 export const EXCHANGE_RATE_ARS_PER_USD = 1000
+/** Fecha de ejemplo del tipo de cambio (día hábil anterior). */
+export const EXCHANGE_RATE_DATE = '02/12/2026'
+export const EXCHANGE_RATE_LABEL = 'Cotización USD (BNA billete venta)'
 export const ARCA_TAX_RATE = 0.045
 /** Cargo por continuar sin representación ante Aduana (ejemplo, $16.000). */
 export const NO_REPRESENTATION_COST = 16000
-/** Tasa de gestión de ejemplo (regla pendiente, BO-C2). */
-export const MANAGEMENT_FEE = 2.7
-/** IVA sobre la tasa de gestión; el servicio postal ya lo incluye (supuesto, BO-C3). */
-export const VAT_RATE = 0.21
-/** Derecho de exportación: USD 0,00 hasta que se defina la regla (BO-C4). */
+/** Tasa de gestión administrativa: 2,7 % de los Derechos de Exportación en pesos (D-28, ZP01). */
+export const MANAGEMENT_FEE_RATE = 0.027
+/** Derecho de exportación: lo que muestra el modal de artículo, USD 0,00 (D-28). */
 export const EXPORT_DUTY_USD = 0
 
 export const roundCents = (value: number) => Math.round(value * 100) / 100
@@ -66,6 +73,7 @@ export interface ShipmentCost {
   readonly exportDutyUsd: number
   /** Derecho de exportación en pesos. */
   readonly exportDuty: number
+  /** La tasa de gestión está exenta de IVA (D-28): siempre 0. */
   readonly vat: number
   readonly total: number
   readonly volumetricKg: number | null
@@ -95,17 +103,18 @@ export function computeShipmentCost(input: ShipmentCostInput): ShipmentCost {
     ? Math.round(input.declaredValueUsd * EXCHANGE_RATE_ARS_PER_USD * ARCA_TAX_RATE)
     : null
   const representationCost = input.customsRepresentation ? 0 : NO_REPRESENTATION_COST
-  const exportDuty = EXPORT_DUTY_USD * EXCHANGE_RATE_ARS_PER_USD
-  const vat = roundCents(MANAGEMENT_FEE * VAT_RATE)
+  const exportDuty = input.commercial ? roundCents(EXPORT_DUTY_USD * EXCHANGE_RATE_ARS_PER_USD) : 0
+  const managementFee = input.commercial ? roundCents(exportDuty * MANAGEMENT_FEE_RATE) : 0
+  const vat = 0
   return {
     postalPrice,
     arcaTax,
     representationCost,
-    managementFee: MANAGEMENT_FEE,
-    exportDutyUsd: EXPORT_DUTY_USD,
+    managementFee,
+    exportDutyUsd: input.commercial ? EXPORT_DUTY_USD : 0,
     exportDuty,
     vat,
-    total: roundCents(postalPrice + (arcaTax ?? 0) + representationCost + MANAGEMENT_FEE + exportDuty + vat),
+    total: roundCents(postalPrice + (arcaTax ?? 0) + representationCost + managementFee + exportDuty),
     volumetricKg,
     chargeKg,
     usesVolumetric,

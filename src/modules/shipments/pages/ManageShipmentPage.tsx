@@ -21,7 +21,7 @@ import {
   updateInternationalShipment,
   useInternationalShipments,
 } from '../store/internationalShipments'
-import { EXCHANGE_RATE_ARS_PER_USD } from '../rules/shipmentCost'
+import { EXCHANGE_RATE_ARS_PER_USD, EXCHANGE_RATE_DATE, EXCHANGE_RATE_LABEL } from '../rules/shipmentCost'
 import type { InternationalShipmentRow } from '../store/internationalShipments'
 import { formatCurrency, formatUsd, formatWeightKg } from '@/shared/lib/formatCurrency'
 import styles from './ManageShipmentPage.module.css'
@@ -44,7 +44,6 @@ function money(amount: number) {
 }
 
 /** Fecha de la cotización del dólar, de ejemplo (Figma 15958:36165; BO-C5). */
-const QUOTE_DATE = '02/12/2026'
 
 interface InvoiceError {
   readonly title: string
@@ -749,15 +748,16 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                     <span>{money(cost.representationCost)}</span>
                   </p>
                   <p>
-                    <span>IVA 21 % (sobre tasa de gestión)</span>
-                    <span>{money(cost.vat)}</span>
+                    {/* D-28: la tasa de gestión está exenta de IVA. */}
+                    <span>IVA (tasa de gestión)</span>
+                    <span>Exento</span>
                   </p>
                   <p className={styles.subtotal}>
                     <strong>Subtotal:</strong>
                     <strong>{TOTAL}</strong>
                   </p>
                   <p className={styles.quoteRate}>
-                    Cotización USD (BCRA) del {QUOTE_DATE}: {money(EXCHANGE_RATE_ARS_PER_USD)}
+                    {EXCHANGE_RATE_LABEL} del {EXCHANGE_RATE_DATE}: {money(EXCHANGE_RATE_ARS_PER_USD)}
                   </p>
                 </div>
               </div>

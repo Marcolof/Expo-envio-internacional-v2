@@ -287,7 +287,7 @@ export function BoShipmentDetailPage() {
             <div className={styles.grid3}>
               <Field label="N.° factura SAP">{shipment.sapInvoice}</Field>
               <Field label="Fecha factura">{shipment.sapInvoiceDate}</Field>
-              <Field label="Cotización USD (BCRA)">{formatArs(shipment.costs.usdRate)}</Field>
+              <Field label="Cotización USD (BNA billete venta)">{formatArs(shipment.costs.usdRate)}</Field>
             </div>
             <dl className={cn(styles.costs, styles.divided)}>
               <div>
@@ -307,8 +307,8 @@ export function BoShipmentDetailPage() {
                 <dd>{formatArs(shipment.costs.noRepresentation)}</dd>
               </div>
               <div>
-                <dt>IVA 21%</dt>
-                <dd>{formatArs(shipment.costs.vat)}</dd>
+                <dt>IVA (tasa de gestión)</dt>
+                <dd>Exento</dd>
               </div>
               <div className={styles.costsTotal}>
                 <dt>Total</dt>

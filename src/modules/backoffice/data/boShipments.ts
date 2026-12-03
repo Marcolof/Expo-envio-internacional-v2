@@ -5,9 +5,8 @@ import {
   computeShipmentCost,
   EXCHANGE_RATE_ARS_PER_USD,
   EXPORT_DUTY_USD,
-  MANAGEMENT_FEE,
+  MANAGEMENT_FEE_RATE,
   roundCents as round2,
-  VAT_RATE,
 } from '@/modules/shipments/rules/shipmentCost'
 
 /**
@@ -91,7 +90,7 @@ export interface BoShipment {
   /**
    * Costos del BO (03/12/2026), con las columnas de la tabla del BO de Figma:
    * servicio postal, tasa de gestión, derecho de exportación, costo de no
-   * representación, cotización USD (BCRA), IVA 21 % y total. No muestra los
+   * representación, cotización USD (BNA billete venta, D-28), IVA (exento) y total. No muestra los
    * tributos ARCA (pregunta abierta BO-C1).
    */
   readonly costs: {
@@ -106,22 +105,24 @@ export interface BoShipment {
   }
 }
 
-/** Tipo de cambio de ejemplo de Mi Correo (D-12), mostrado como «Cotización USD (BCRA)». */
+/** Tipo de cambio de ejemplo de Mi Correo: BNA billete venta del día hábil anterior (D-28). */
 export const BO_USD_RATE = EXCHANGE_RATE_ARS_PER_USD
 
 const round3 = (value: number) => Math.round(value * 1000) / 1000
 
-function boCosts(postal: number, noRepresentation: number): BoShipment['costs'] {
-  const vat = round2(MANAGEMENT_FEE * VAT_RATE)
-  const duty = EXPORT_DUTY_USD * BO_USD_RATE
+/** D-28: tasa = 2,7 % de los Derechos de Exportación en pesos, solo con fines comerciales; exenta de IVA. */
+function boCosts(postal: number, noRepresentation: number, commercial: boolean): BoShipment['costs'] {
+  const dutyUsd = commercial ? EXPORT_DUTY_USD : 0
+  const duty = round2(dutyUsd * BO_USD_RATE)
+  const managementFee = commercial ? round2(duty * MANAGEMENT_FEE_RATE) : 0
   return {
     postal,
-    managementFee: MANAGEMENT_FEE,
-    exportDutyUsd: EXPORT_DUTY_USD,
+    managementFee,
+    exportDutyUsd: dutyUsd,
     noRepresentation,
     usdRate: BO_USD_RATE,
-    vat,
-    total: round2(postal + MANAGEMENT_FEE + duty + noRepresentation + vat),
+    vat: 0,
+    total: round2(postal + managementFee + duty + noRepresentation),
   }
 }
 
@@ -267,7 +268,7 @@ export function toBoShipment(row: InternationalShipmentRow): BoShipment {
     zonos: { id: row.zonosId ?? '-', expired: row.status === 'CADUCADO' },
     invoiceE: row.commercial ? { number: row.invoiceE ?? null, amountUsd: declaredUsd } : null,
     sapInvoiceDate: row.date,
-    costs: boCosts(cost.postalPrice, cost.representationCost),
+    costs: boCosts(cost.postalPrice, cost.representationCost, row.commercial),
   }
 }
 

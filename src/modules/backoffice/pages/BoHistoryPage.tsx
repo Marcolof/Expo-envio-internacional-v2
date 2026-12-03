@@ -43,8 +43,8 @@ const COLUMNS: readonly { readonly label: string; readonly amount?: boolean }[] 
   { label: 'Tasa de gestión', amount: true },
   { label: 'Derecho de exportación', amount: true },
   { label: 'Costo de no representación', amount: true },
-  { label: 'Cotización USD (BCRA)', amount: true },
-  { label: 'IVA 21%', amount: true },
+  { label: 'Cotización USD (BNA billete venta)', amount: true },
+  { label: 'IVA', amount: true },
 ]
 
 /**
@@ -239,7 +239,7 @@ export function BoHistoryPage() {
                     <td className={styles.amount}>{formatUsd(row.costs.exportDutyUsd)}</td>
                     <td className={styles.amount}>{formatArs(row.costs.noRepresentation)}</td>
                     <td className={styles.amount}>{formatArs(row.costs.usdRate)}</td>
-                    <td className={styles.amount}>{formatArs(row.costs.vat)}</td>
+                    <td className={styles.amount}>Exento</td>
                     <td className={cn(styles.amount, styles.sticky, styles.total)}>{formatArs(row.costs.total)}</td>
                   </tr>
                 )
