@@ -297,6 +297,8 @@
 /* Tabla «Datos para declarar»: recuadro con radio 8 y borde #d9d9d9. */
 .zonosTableWrap {
   overflow: hidden;
+  /* Fondo blanco: Background/color-background-surface (Figma I16297:38208;16221:36958). */
+  background-color: var(--surface-raised);
   border: var(--border-width-thin) solid var(--border-table);
   border-radius: 8px;
 }

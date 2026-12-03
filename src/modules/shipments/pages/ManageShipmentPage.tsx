@@ -542,7 +542,8 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
         </div>
 
         <div className={styles.main}>
-          {/* «Stepper gestionar» (Figma 15947:35918): 834 de ancho, 80 de alto, a la altura del Resumen. */}
+          {/* «Stepper gestionar» (Figma 15947:35918): 834 de ancho, 80 de alto, a la altura del Resumen.
+              Con 2 pasos (sin fines comerciales) usa la variante segmentada (16297:38199, D-32). */}
           {steps.length > 0 && (
             <StepFlow
               steps={steps}
@@ -551,6 +552,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
               completed={stepDone}
               canSelect={canSelectStep}
               onSelect={selectStep}
+              variant={steps.length === 2 ? 'segmented' : 'nodes'}
             />
           )}
 

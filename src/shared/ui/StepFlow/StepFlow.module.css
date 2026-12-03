@@ -120,3 +120,65 @@
 .connectorActive {
   background-color: var(--step-color-done);
 }
+
+/* --- Variante segmentada (2 pasos) --------------------------------------------
+ * Figma «Stepper gestionar» · Fines comerciales=false (16297:38199): pasos «Mini step»
+ * version=segmented, de ancho igual, separados 8 px, hasta 600 px. Cada paso: barra de
+ * 4 px y, 8 px debajo, el texto «N Paso» en Gilroy Medium 14 (M - medium).
+ * En curso o completado: barra amarilla y texto azul; pendiente: barra #d9d9d9 y texto #474747. */
+.segmented {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  max-width: 600px;
+}
+
+.segment {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.segmentButton,
+.segment > .segmentBar {
+  display: block;
+}
+
+.segmentButton {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.segmentButton:focus-visible {
+  border-radius: var(--radius-sm, 4px);
+  outline: 2px solid var(--step-color-done);
+  outline-offset: 2px;
+}
+
+.segmentBar {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background-color: var(--grey-300);
+}
+
+.segmentLabel {
+  display: block;
+  margin-top: 8px;
+  color: var(--step-label-color);
+  font-family: var(--font-family-base);
+  font-size: 14px;
+  font-weight: var(--font-weight-medium, 500);
+  line-height: 16px;
+}
+
+.segmentActive .segmentBar {
+  background-color: var(--correo-yellow);
+}
+
+.segmentActive .segmentLabel {
+  color: var(--correo-blue);
+}
