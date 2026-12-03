@@ -154,6 +154,17 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
         ready: true,
       },
       {
+        // Pedido 03/12/2026: ejemplo con scroll de «Datos para declarar» (Figma 16418:41340).
+        id: 'zonosListadoGrande',
+        type: 'toggle',
+        label: 'Agregar listado grande de artículos',
+        defaultValue: false,
+        routes: ['/internacional/envios/'],
+        steps: ['TRIBUTOS'],
+        howToTest: 'Gestionar › Tributos: la tabla «Datos para declarar en Zonos» muestra 5 filas y el resto con scroll.',
+        ready: true,
+      },
+      {
         id: 'zonosAsociacion',
         type: 'select',
         label: 'Asociación del N° de seguimiento',

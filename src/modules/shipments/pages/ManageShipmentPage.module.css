@@ -294,18 +294,31 @@
   cursor: pointer;
 }
 
-.divider {
-  width: 100%;
-  margin: 0;
-  border: none;
-  border-top: var(--border-width-thin) solid var(--border-table);
-}
-
 /* Tabla «Datos para declarar»: recuadro con radio 8 y borde #d9d9d9. */
 .zonosTableWrap {
   overflow: hidden;
   border: var(--border-width-thin) solid var(--border-table);
   border-radius: 8px;
+}
+
+/* Bloque «Datos para declarar» fuera del acordeón (Figma 16280:45487): título, texto y tabla a 8 px. */
+.zonosData {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Variante «Con scroll» (Figma 16418:39029): encabezado fijo y 5 filas visibles. */
+.zonosTableScroll {
+  max-height: 245px;
+  overflow-y: auto;
+}
+
+.zonosTableScroll th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--surface-raised);
 }
 
 .zonosTable,

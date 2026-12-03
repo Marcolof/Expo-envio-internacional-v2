@@ -219,11 +219,29 @@ export function ManageShipmentPage() {
   return <ManageShipment key={row.id} row={row} />
 }
 
+/**
+ * Simulación «Agregar listado grande de artículos» (panel de la maqueta, Tributos):
+ * artículos de ejemplo que se suman a la tabla «Datos para declarar» para ver el
+ * scroll (Figma 16418:41340). Solo afecta la tabla, no el resumen ni el costo.
+ */
+const LARGE_ARTICLE_LIST = [
+  { name: 'Mate de calabaza', code: '46.02', quantity: 4, unitPriceUsd: 18 },
+  { name: 'Bombilla de alpaca', code: '71.14', quantity: 4, unitPriceUsd: 12 },
+  { name: 'Dulce de leche (450 g)', code: '04.04', quantity: 6, unitPriceUsd: 6.5 },
+  { name: 'Alfajores (caja x 12)', code: '19.05', quantity: 5, unitPriceUsd: 9 },
+  { name: 'Vino Malbec (750 ml)', code: '22.04', quantity: 2, unitPriceUsd: 25 },
+  { name: 'Cinturón de cuero', code: '42.03', quantity: 2, unitPriceUsd: 35 },
+  { name: 'Manta de telar', code: '63.01', quantity: 1, unitPriceUsd: 60 },
+  { name: 'Libro de cocina', code: '49.01', quantity: 1, unitPriceUsd: 22 },
+  { name: 'Aceite de oliva (500 ml)', code: '15.09', quantity: 3, unitPriceUsd: 11 },
+] as const
+
 function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   const navigate = useNavigate()
   const { showToast } = useToast()
   const zonosCheck = useSimulated<string>('zonosConsulta')
   const zonosLink = useSimulated<string>('zonosAsociacion')
+  const largeArticleList = useSimulated<boolean>('zonosListadoGrande')
   const invoiceCheck = useSimulated<string>('facturaE')
   const finishCheck = useSimulated<string>('finalizar')
 
@@ -292,7 +310,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   const DECLARED_USD = formatUsd(details.articles.reduce((sum, a) => sum + a.quantity * a.unitPriceUsd, 0))
   // PAQ-04: el peso volumétrico solo se informa en los servicios que lo usan (EMS Paquetería).
   const VOLUMETRIC = cost.usesVolumetric && cost.volumetricKg !== null ? formatWeightKg(cost.volumetricKg) : '-'
-  const zonosItems = details.articles.map((a) => ({
+  const zonosItems = [...details.articles, ...(largeArticleList ? LARGE_ARTICLE_LIST : [])].map((a) => ({
     name: a.name,
     code: a.code,
     qty: `${a.quantity} u.`,
@@ -553,6 +571,40 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
               </div>
               <p className={styles.helper}>Tenés 5 días para pagar el envío. Si no, Zonos anula el prepago y no te cobra nada.</p>
 
+              {/* Figma 16280:45487 (03/12/2026): siempre visible, fuera del acordeón. Con muchos
+                  artículos la tabla tiene scroll interno (variante «Con scroll», 16418:39029). */}
+              <div className={styles.zonosData}>
+                <h3 className={styles.subTitle}>Datos para declarar en Zonos</h3>
+                <p className={styles.text}>
+                  Cargá en Zonos cada artículo con estos mismos datos. El valor es <strong>por unidad</strong>, tal como
+                  lo declaraste.
+                </p>
+                <div className={cn(styles.zonosTableWrap, zonosItems.length > 5 && styles.zonosTableScroll)}>
+                  <table className={styles.zonosTable}>
+                    <thead>
+                      <tr>
+                        <th>Artículo</th>
+                        <th>Posición arancelaria</th>
+                        <th>Cantidad</th>
+                        <th>Valor unitario</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {zonosItems.map((item, index) => (
+                        <tr key={`${item.name}-${index}`}>
+                          <td>{item.name}</td>
+                          <td>{item.code}</td>
+                          <td>{item.qty}</td>
+                          <td>
+                            <strong>{item.value}</strong>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
               <div className={styles.howTo}>
                 <button
                   type="button"
@@ -596,36 +648,6 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                           {label}
                         </button>
                       ))}
-                    </div>
-                    <hr className={styles.divider} />
-                    <h3 className={styles.subTitle}>Datos para declarar en Zonos</h3>
-                    <p className={styles.text}>
-                      Cargá en Zonos cada artículo con estos mismos datos. El valor es <strong>por unidad</strong>, tal
-                      como lo declaraste.
-                    </p>
-                    <div className={styles.zonosTableWrap}>
-                    <table className={styles.zonosTable}>
-                      <thead>
-                        <tr>
-                          <th>Artículo</th>
-                          <th>Posición arancelaria</th>
-                          <th>Cantidad</th>
-                          <th>Valor unitario</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {zonosItems.map((item) => (
-                          <tr key={item.name}>
-                            <td>{item.name}</td>
-                            <td>{item.code}</td>
-                            <td>{item.qty}</td>
-                            <td>
-                              <strong>{item.value}</strong>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
                     </div>
                     <button
                       type="button"
