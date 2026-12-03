@@ -44,7 +44,7 @@ export const VOLUMETRIC_DIVISOR = 6000
 export const EXCHANGE_RATE_ARS_PER_USD = 1000
 /** Fecha de ejemplo del tipo de cambio (día hábil anterior). */
 export const EXCHANGE_RATE_DATE = '02/12/2026'
-export const EXCHANGE_RATE_LABEL = 'Cotización USD (BNA billete venta)'
+export const EXCHANGE_RATE_LABEL = 'Cotización USD BNA'
 /** Cargo por continuar sin representación ante Aduana (ejemplo, $16.000). */
 export const NO_REPRESENTATION_COST = 16000
 /** Tasa de gestión administrativa: 2,7 % de los Derechos de Exportación en pesos (D-28, ZP01). */
