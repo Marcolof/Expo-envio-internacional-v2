@@ -40,13 +40,34 @@
   font-size: var(--font-size-xs);
 }
 
+/*
+ * Mobile (Figma responsive v1.9, Footer de 16440:39024): una sola fila de 4
+ * ítems, padding lateral 24, 8 arriba/abajo y 16 entre Copyright y los links;
+ * cada link se parte en dos renglones en vez de bajar de línea entera.
+ */
 @media (max-width: 599px) {
   .footer {
     min-height: var(--footer-height-mobile);
+    padding: 0 var(--space-6);
   }
 
   .inner {
-    justify-content: center;
-    text-align: center;
+    flex-wrap: nowrap;
+    gap: var(--space-4);
+    padding: var(--space-2) 0;
+  }
+
+  .links {
+    flex-wrap: nowrap;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .link {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0;
+    text-align: left;
+    white-space: normal;
   }
 }

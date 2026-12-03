@@ -36,14 +36,15 @@
 }
 
 .row {
-  container-type: inline-size;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-4);
   width: 100%;
 }
 
-@container (max-width: 480px) {
+/* Mobile (Figma responsive v1.9, 16449:46087): Ciudad y Código postal uno debajo
+ * del otro. (La @container anterior consultaba al propio .row y nunca aplicaba.) */
+@media (max-width: 767px) {
   .row {
     grid-template-columns: 1fr;
   }

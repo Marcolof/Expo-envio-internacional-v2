@@ -116,3 +116,76 @@
 .rowStacked .rowValue {
   text-align: left;
 }
+
+/* --- Mobile: hoja inferior --------------------------------------------------
+ * Figma responsive v1.9 (16440:39029, «resumen stepper internacional»,
+ * Screen=mobile): fija abajo, 390 de ancho, radio 24 arriba, sombra 0 0 16
+ * (15 %), padding 24 y gap 16. Plegada muestra «Resumen» + flecha y «Guardar»
+ * (pill de 40). El stepper sale de la tarjeta y va arriba del formulario.
+ */
+
+/* En escritorio el contenedor de secciones no existe para el layout. */
+.sections {
+  display: contents;
+}
+
+.sheetToggle {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .card {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: var(--z-offcanvas);
+    max-height: 80vh;
+    overflow-y: auto;
+    padding-bottom: var(--space-6);
+    border-radius: 24px 24px 0 0;
+    box-shadow: 0 0 16px rgba(0, 0, 0, 0.15);
+  }
+
+  .cardStepper,
+  .headingDesktop {
+    display: none;
+  }
+
+  .info {
+    padding: var(--space-6) var(--space-6) var(--space-4);
+  }
+
+  .sheetToggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--text-primary);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .sections {
+    display: none;
+  }
+
+  .sheetOpen .sections {
+    display: contents;
+  }
+
+  .saveButton {
+    width: auto;
+    height: 40px;
+    margin: 0 var(--space-6);
+    border-radius: 9999px;
+  }
+
+  /* Reserva el alto de la hoja plegada para que no tape el footer. */
+  :global(body):has(.card) {
+    padding-bottom: 128px;
+  }
+}

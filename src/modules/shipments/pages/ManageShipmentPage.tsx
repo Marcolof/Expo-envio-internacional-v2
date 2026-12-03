@@ -733,6 +733,8 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
               </p>
               {view === 'PAGO' && <p className={styles.text}>Ítems cotizados: 1</p>}
 
+              {/* Mobile: scroll horizontal (Figma responsive v1.9, «Scroll horizontal» de 720). */}
+              <div className={styles.itemsScroll}>
               <table className={styles.itemsTable}>
                 <thead>
                   <tr>
@@ -769,6 +771,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                   </tr>
                 </tbody>
               </table>
+              </div>
 
               <div className={styles.payRow}>
                 {/* G-11: en el estado pagado el selector no se muestra (Figma lo deja, deshabilitado). */}
@@ -952,6 +955,7 @@ function LabelModal({ isOpen, onClose }: { readonly isOpen: boolean; readonly on
       onClose={onClose}
       title="Mensaje"
       size="md"
+      centered
       footer={
         <Button variant="primary" onClick={onClose}>
           Aceptar

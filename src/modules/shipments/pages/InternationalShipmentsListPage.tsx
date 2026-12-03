@@ -295,7 +295,7 @@ export function InternationalShipmentsListPage() {
       </div>
 
       {/* D-04 / Figma 16125:38673 */}
-      <Modal isOpen={labelModalOpen} onClose={() => setLabelModalOpen(false)} title="Mensaje" size="md"
+      <Modal isOpen={labelModalOpen} onClose={() => setLabelModalOpen(false)} title="Mensaje" size="md" centered
         footer={
           <Button variant="primary" onClick={() => setLabelModalOpen(false)}>
             Aceptar

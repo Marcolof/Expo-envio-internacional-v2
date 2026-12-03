@@ -104,6 +104,8 @@ export function InternationalSummary({
   className,
 }: InternationalSummaryProps) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set([currentStep]))
+  // Mobile (Figma 16440:39029, propiedad Expand): hoja inferior plegada por defecto.
+  const [sheetOpen, setSheetOpen] = useState(false)
 
   // Figma: la sección del paso en curso es la que se ve abierta.
   useEffect(() => {
@@ -120,12 +122,29 @@ export function InternationalSummary({
   }
 
   return (
-    <div className={cn(styles.card, className)}>
-      <InternationalStepper current={currentStep} reached={reachedStep} onSelect={onStepSelect} />
+    <div className={cn(styles.card, sheetOpen && styles.sheetOpen, className)}>
+      {/* En mobile el stepper va arriba del formulario (lo pinta la página). */}
+      <InternationalStepper
+        className={styles.cardStepper}
+        current={currentStep}
+        reached={reachedStep}
+        onSelect={onStepSelect}
+      />
 
       <div className={styles.info}>
-        <p className={styles.heading}>Resumen</p>
+        <p className={cn(styles.heading, styles.headingDesktop)}>Resumen</p>
+        <button
+          type="button"
+          className={styles.sheetToggle}
+          onClick={() => setSheetOpen((value) => !value)}
+          aria-expanded={sheetOpen}
+        >
+          <span className={styles.heading}>Resumen</span>
+          {/* Plegada: flecha hacia arriba (Figma «keyboard_arrow_down» rotada). */}
+          <Chevron open={!sheetOpen} />
+        </button>
 
+        <div className={styles.sections}>
         <Section
           title="Declaración"
           open={open.has('Declaración')}
@@ -135,9 +154,11 @@ export function InternationalSummary({
         <Section title="Paquete" open={open.has('Paquete')} onToggle={() => toggle('Paquete')} rows={packageRows} />
         <Section title="Origen" open={open.has('Origen')} onToggle={() => toggle('Origen')} rows={originRows} />
         <Section title="Destino" open={open.has('Destino')} onToggle={() => toggle('Destino')} rows={destinationRows} />
+        </div>
       </div>
 
       <Button
+        className={styles.saveButton}
         variant="primary"
         shape="square"
         fullWidth

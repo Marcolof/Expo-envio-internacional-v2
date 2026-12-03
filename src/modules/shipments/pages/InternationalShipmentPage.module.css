@@ -26,6 +26,39 @@
   display: none;
 }
 
+/*
+ * Mobile (Figma responsive v1.9, 16440:38984): márgenes de 16, título en una
+ * línea (24 Medium) y stepper en tarjeta blanca (radio 12) debajo de
+ * «Individual». En escritorio el stepper sigue dentro del Resumen.
+ */
+.stepperMobileOnly {
+  margin-bottom: var(--space-6);
+  border-radius: 12px;
+  background-color: var(--surface-raised);
+}
+
+@media (min-width: 768px) {
+  .stepperMobileOnly {
+    display: none;
+  }
+}
+
+/* Clase doble: le gana a `layout.*` (NewShipmentPage.module.css) sin depender del orden de carga. */
+@media (max-width: 767px) {
+  .cargaMobile.cargaMobile {
+    padding: 0 var(--space-4);
+  }
+
+  .titleMobile.titleMobile {
+    font-size: 1.5rem;
+    font-weight: var(--font-weight-medium);
+  }
+
+  .navActionsMobile.navActionsMobile {
+    padding: var(--space-6) var(--space-4) 0;
+  }
+}
+
 @media (min-width: 768px) {
   .scopeSwitchDesktopOnly {
     display: flex;

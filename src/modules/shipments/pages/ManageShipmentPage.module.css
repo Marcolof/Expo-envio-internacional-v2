@@ -654,6 +654,39 @@
   }
 }
 
+/*
+ * Pago en mobile (Figma responsive v1.9, 16462:51319):
+ * - la tabla del envío va en un contenedor con scroll horizontal de 720 de
+ *   ancho, para que no empuje la página más allá de la pantalla;
+ * - el medio de pago se apila: título, radio y debajo el detalle a todo el ancho.
+ */
+.itemsScroll {
+  max-width: 100%;
+}
+
+@media (max-width: 767px) {
+  .itemsScroll {
+    overflow-x: auto;
+  }
+
+  .itemsScroll .itemsTable {
+    min-width: 720px;
+  }
+
+  .payRow {
+    grid-template-columns: 1fr;
+  }
+
+  /* Envío pagado: el hueco del selector no deja una fila vacía. */
+  .payRow > span:empty {
+    display: none;
+  }
+
+  .totalsCard {
+    min-width: 0;
+  }
+}
+
 /* D-35: medio de pago deshabilitado (envío pago con el ID caducado, Figma 16280:45801). */
 .payMethodDisabled {
   color: var(--text-disabled, #a3a3a3);

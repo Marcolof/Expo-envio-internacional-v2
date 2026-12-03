@@ -208,13 +208,13 @@
   transform: rotate(180deg);
 }
 
+/*
+ * Mobile (Figma responsive v1.9, header de 16453:46470): la barra muestra solo
+ * la hamburguesa. Logo, «Nuevo envío» y usuario no entran en 390 px.
+ */
 @media (max-width: 767.98px) {
-  .userTrigger {
+  .main {
     display: none;
-  }
-
-  .user {
-    padding-right: 0.5rem;
   }
 }
 

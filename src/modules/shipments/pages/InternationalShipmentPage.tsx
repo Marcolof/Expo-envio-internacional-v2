@@ -28,6 +28,7 @@ import {
 import type { FlowStepId } from '@/demo/flow/flowProgress'
 import { ScopeSwitch } from '../components/ScopeSwitch'
 import { InternationalSummary } from '../components/InternationalSummary'
+import { InternationalStepper } from '../components/InternationalStepper'
 import type { InternationalStep } from '../components/InternationalStepper'
 import { AddArticleModal } from '../components/AddArticleModal'
 import { InternationalInfoModal } from '../modals/InternationalInfoModal'
@@ -730,8 +731,8 @@ export function InternationalShipmentPage() {
     <PageContainer width="full">
       <div className={layout.prin}>
         {/* Columna izquierda: título, tabs y formulario de Declaración */}
-        <div className={layout.carga}>
-          <h3 className={layout.title}>Nuevo envío | Paquetería</h3>
+        <div className={cn(layout.carga, styles.cargaMobile)}>
+          <h3 className={cn(layout.title, styles.titleMobile)}>Nuevo envío | Paquetería</h3>
 
           {/* Sólo en responsive: en desktop este switch vive en el panel de
               Resumen (más abajo, `layout.infoRe`), alineado con los tabs. */}
@@ -751,6 +752,17 @@ export function InternationalShipmentPage() {
               {/* D-01: el envío masivo está fuera de alcance (sin tab «Masivo»). */}
             </div>
           </div>
+
+          {/* Sólo en mobile: en escritorio el stepper vive dentro del Resumen. */}
+          <InternationalStepper
+            className={styles.stepperMobileOnly}
+            current={STEP_LABELS[step]}
+            reached={STEP_LABELS[reachedStep]}
+            onSelect={(label) => {
+              const target = (Object.keys(STEP_LABELS) as InternationalWizardStep[]).find((k) => STEP_LABELS[k] === label)
+              if (target !== undefined) setStep(target)
+            }}
+          />
 
           <div className={styles.form}>
             {step === 'DECLARACION' && (
@@ -1179,7 +1191,7 @@ export function InternationalShipmentPage() {
         </div>
 
         {/* Cancelar / Atrás / Siguiente */}
-        <div className={layout.navActions}>
+        <div className={cn(layout.navActions, styles.navActionsMobile)}>
           <div className={layout.navActionsInner}>
             <div className={layout.navActionsStart}>
               <Button variant="tertiary" onClick={() => navigate('/')}>
