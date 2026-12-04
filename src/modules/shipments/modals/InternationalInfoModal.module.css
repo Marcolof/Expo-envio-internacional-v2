@@ -21,11 +21,6 @@
   margin: 0;
 }
 
-/* D-37: aviso del límite SFC al final del modal con fines comerciales (Figma 14459:54298). */
-.closingNotice {
-  margin: var(--space-4) 0 0;
-}
-
 .list {
   margin: 0;
   padding: 0;
