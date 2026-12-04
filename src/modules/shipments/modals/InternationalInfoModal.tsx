@@ -2,6 +2,10 @@ import { Button } from '@/shared/ui/Button'
 import { Modal } from '@/shared/ui/Modal'
 import styles from './InternationalInfoModal.module.css'
 
+/** D-37 (04/12/2026): pedido del cliente, texto literal. Figma 14469:65546 y 14459:54298. */
+const SFC_LIMIT_NOTICE =
+  'Tené en cuenta que los envíos sin fines comerciales tienen un límite de USD 5.000 mensuales por remitente (Decreto 604/2026, art. 2); si lo superás, Aduana puede frenar el paquete.'
+
 export interface InternationalInfoModalProps {
   readonly isOpen: boolean
   readonly onClose: () => void
@@ -38,6 +42,8 @@ export function InternationalInfoModal({ isOpen, onClose, variant = 'default' }:
         Información a tener en cuenta
       </h2>
       <div className={styles.body}>
+        {/* D-37: límite de los envíos sin fines comerciales. Sin fines: primer párrafo; con fines: al final. */}
+        {variant === 'default' && <p className={styles.lead}>{SFC_LIMIT_NOTICE}</p>}
         {variant === 'commercial' && (
           <>
             <p className={styles.lead}>
@@ -61,7 +67,7 @@ export function InternationalInfoModal({ isOpen, onClose, variant = 'default' }:
             </p>
           </>
         )}
-        <p className={styles.lead}>También revisá y controlá aquí si:</p>
+        <p className={styles.listIntro}>También revisá y controlá aquí si:</p>
         <ul className={styles.list}>
           <li>
             Existen restricciones y/o condiciones de ingreso por la vía postal en el país de destino{' '}
@@ -80,6 +86,7 @@ export function InternationalInfoModal({ isOpen, onClose, variant = 'default' }:
             <span className={styles.link}>(hacé click acá)</span>.
           </li>
         </ul>
+        {variant === 'commercial' && <p className={styles.closingNotice}>{SFC_LIMIT_NOTICE}</p>}
       </div>
     </Modal>
   )

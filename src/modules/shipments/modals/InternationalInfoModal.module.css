@@ -16,8 +16,14 @@
   margin: 0 0 var(--space-4);
 }
 
-.lead:last-of-type {
-  margin-bottom: 0;
+/* «También revisá y controlá aquí si:» va pegado a la lista. */
+.listIntro {
+  margin: 0;
+}
+
+/* D-37: aviso del límite SFC al final del modal con fines comerciales (Figma 14459:54298). */
+.closingNotice {
+  margin: var(--space-4) 0 0;
 }
 
 .list {
