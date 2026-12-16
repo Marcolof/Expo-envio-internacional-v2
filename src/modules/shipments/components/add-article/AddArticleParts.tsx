@@ -70,22 +70,55 @@ export function InfoTooltip({ text, label }: InfoTooltipProps) {
 /* Desplegable de sugerencias de VUCE (Figma 02 / 02b)                      */
 /* ------------------------------------------------------------------------ */
 
+/** Respuesta de VUCE a la búsqueda (D-41 / FP-16: sin resultados y error). */
+export type VuceSearchStatus = 'loading' | 'ok' | 'empty' | 'error'
+
 export interface VuceSuggestionListProps {
   readonly id: string
-  readonly loading: boolean
+  readonly status: VuceSearchStatus
+  /** Texto buscado, para el mensaje «No hay resultados para «…»». */
+  readonly query: string
   readonly suggestions: readonly VuceSuggestion[]
   readonly onSelect: (suggestion: VuceSuggestion) => void
+  /** Error de VUCE: repetir la búsqueda. */
+  readonly onRetry: () => void
+  /** Error de VUCE: pasar a cargar la posición arancelaria a mano (02e). */
+  readonly onManual: () => void
 }
 
-export function VuceSuggestionList({ id, loading, suggestions, onSelect }: VuceSuggestionListProps) {
+/** Evita que el campo pierda el foco (y se cierre el desplegable) al tocar una acción. */
+const keepFocus = (event: { preventDefault: () => void }) => event.preventDefault()
+
+export function VuceSuggestionList({ id, status, query, suggestions, onSelect, onRetry, onManual }: VuceSuggestionListProps) {
   return (
-    <div id={id} className={styles.suggestions} role="listbox" aria-busy={loading} aria-label="Sugerencias de VUCE">
-      {loading ? (
+    <div id={id} className={styles.suggestions} role="listbox" aria-busy={status === 'loading'} aria-label="Sugerencias de VUCE">
+      {status === 'loading' && (
         <p className={styles.suggestionsLoading} role="status">
           <span className={styles.spinner} aria-hidden="true" />
           Buscando en VUCE…
         </p>
-      ) : (
+      )}
+      {/* 02c · Figma «Clasificación / Estado de sugerencias» Estado=Sin resultados */}
+      {status === 'empty' && (
+        <p className={styles.suggestionsMessage} role="status">
+          No hay resultados para «{query.trim()}». Revisá lo que escribiste o probá con otra palabra.
+        </p>
+      )}
+      {/* 02d · Estado=Error de VUCE (16868:47944) */}
+      {status === 'error' && (
+        <div className={styles.suggestionsError} role="alert">
+          <p className={styles.suggestionsMessageText}>No pudimos consultar VUCE en este momento.</p>
+          <div className={styles.suggestionsActions}>
+            <button type="button" className={styles.suggestionsLink} onMouseDown={keepFocus} onClick={onRetry}>
+              Reintentar
+            </button>
+            <button type="button" className={styles.suggestionsLink} onMouseDown={keepFocus} onClick={onManual}>
+              Ingresar la posición a mano
+            </button>
+          </div>
+        </div>
+      )}
+      {status === 'ok' &&
         suggestions.map((suggestion) => (
           <button
             key={suggestion.root.code}
@@ -93,7 +126,7 @@ export function VuceSuggestionList({ id, loading, suggestions, onSelect }: VuceS
             role="option"
             aria-selected="false"
             className={styles.suggestion}
-            onMouseDown={(event) => event.preventDefault()}
+            onMouseDown={keepFocus}
             onClick={() => onSelect(suggestion)}
           >
             <span className={styles.suggestionGroupRow}>
@@ -105,8 +138,7 @@ export function VuceSuggestionList({ id, loading, suggestions, onSelect }: VuceS
             <span className={styles.suggestionTitle}>{suggestion.title}</span>
             <span className={styles.suggestionCode}>{suggestion.root.code}</span>
           </button>
-        ))
-      )}
+        ))}
     </div>
   )
 }

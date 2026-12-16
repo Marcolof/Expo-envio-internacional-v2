@@ -303,7 +303,7 @@
   border-radius: 8px;
 }
 
-/* Bloque «Datos para declarar» fuera del acordeón (Figma 16280:45487): título, texto y tabla a 8 px. */
+/* Bloque «Datos para declarar» fuera del acordeón (Figma 16262:39603): título, texto y tabla a 8 px. */
 .zonosData {
   display: flex;
   flex-direction: column;
@@ -687,7 +687,7 @@
   }
 }
 
-/* D-35: medio de pago deshabilitado (envío pago con el ID caducado, Figma 16280:45801). */
+/* D-35: medio de pago deshabilitado (envío pago con el ID caducado, Figma 16027:76943). */
 .payMethodDisabled {
   color: var(--text-disabled, #a3a3a3);
   cursor: not-allowed;

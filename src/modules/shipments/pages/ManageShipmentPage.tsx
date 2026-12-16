@@ -16,6 +16,8 @@ import internacionalIcon from '@/assets/icons/internacional.svg'
 import { MercadoPagoCheckout, SecurityCheckModal } from '../components/manage/PaymentSimulation'
 import {
   REQUOTE_INCREASE_ARS,
+  contentDeclaredInZonos,
+  rowUsesZonos,
   shipmentCost,
   shipmentDetails,
   updateInternationalShipment,
@@ -45,7 +47,18 @@ function trackZonosHeadHeight(thead: HTMLTableSectionElement | null) {
  * Tributos · Pago · Factura E. El rótulo no es un paso (D-03).
  *
  * D-11 (G-17): sin fines comerciales el stepper muestra solo Tributos y Pago.
+ *
+ * D-38 (ambiente QA, 15/12/2026; reemplaza D-18): los pasos dependen de si el destino
+ * va con Zonos y de si el envío tiene fines comerciales.
+ *
+ * | | Con Zonos | Sin Zonos |
+ * |---|---|---|
+ * | Sin fines comerciales | Tributos · Pago | Pago (sin stepper, solo el título) |
+ * | Con fines comerciales | Tributos · Pago · Factura E | Pago · Factura E |
  */
+
+type StepKey = 'TRIBUTOS' | 'PAGO' | 'FACTURA'
+const STEP_TITLES: Record<StepKey, string> = { TRIBUTOS: 'Tributos', PAGO: 'Pago', FACTURA: 'Factura E' }
 
 type View = 'TRIBUTOS' | 'PAGO' | 'PAGADO' | 'FACTURA' | 'EXITO' | 'ERROR'
 type ZonosError = 'invalid' | 'expired' | null
@@ -121,8 +134,7 @@ function addDays(date: string, days: number) {
 /**
  * Vista inicial según el estado de la fila (spec Gestionar §5.1). Casos de Figma
  * «Gestionar EDGE CASES» (16291:50912): COTIZACION_VENCIDA arranca en Tributos con el
- * precio recotizado. D-18 (02/12/2026): todo envío tiene ID de declaración de Zonos, así
- * que no hay un caso que arranque en Pago sin pasar por Tributos.
+ * precio recotizado. D-38: sin Zonos («Pendiente de pago») se arranca directo en Pago.
  */
 function initialView(row: InternationalShipmentRow): View {
   switch (row.status) {
@@ -131,7 +143,10 @@ function initialView(row: InternationalShipmentRow): View {
     case 'CADUCADO':
       return 'TRIBUTOS'
     case 'PENDIENTE_FE':
+    case 'VALIDANDO_FE':
       return 'FACTURA'
+    case 'GENERANDO_TT':
+      return 'PAGADO'
     case 'LISTO':
       return 'EXITO'
     default:
@@ -195,7 +210,8 @@ function SummaryPanel({ row }: { readonly row: InternationalShipmentRow }) {
     ['Remitente', d.sender],
     ['Destinatario', row.recipient],
     ['Destino', row.destination],
-    ['Artículos', `${units} unidades · ${formatUsd(value)}`],
+    // D-38: con Zonos y sin fines comerciales el contenido no se carga en Correo.
+    ['Artículos', units === 0 && contentDeclaredInZonos(row) ? 'Se declara en Zonos' : `${units} unidades · ${formatUsd(value)}`],
     ['Paquete', `${d.measures} · ${formatWeightKg(d.weightKg)}`],
     ['Representación ante Aduana', d.customsRepresentation ? 'Sí · sin costo' : `No · ${money(shipmentCost(row).representationCost)}`],
   ]
@@ -269,7 +285,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   const [zonosError, setZonosError] = useState<ZonosError>(row.status === 'CADUCADO' ? 'expired' : null)
   const [howToOpen, setHowToOpen] = useState(true)
   const [payPhase, setPayPhase] = useState<'security' | 'mp' | null>(null)
-  // Figma 16280:45801 / 16279:40128 (D-35): envío pago con el ID de Zonos caducado. Pago muestra el
+  // Figma 16027:76943 / 16279:40128 (D-35): envío pago con el ID de Zonos caducado. Pago muestra el
   // aviso rojo con «Renovar ID declaración» en lugar de «Envío pagado».
   const [paidBanner, setPaidBanner] = useState<PaidBanner>(
     row.paid && row.status === 'CADUCADO' ? 'id-expired' : 'ok',
@@ -278,7 +294,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   const [invoiceIdExpired, setInvoiceIdExpired] = useState(false)
   /** D-22: entró a Tributos con «Renovar ID declaración»; al confirmar el ID nuevo sigue a Factura E. */
   const [renewingId, setRenewingId] = useState(false)
-  const [invoice, setInvoice] = useState(isDemo ? '0001-00012345' : '')
+  const [invoice, setInvoice] = useState(row.invoiceE ?? (isDemo ? '0001-00012345' : ''))
 
   /** Switch del panel: completa o vacía el ID de declaración y la factura E de ejemplo. */
   useAutofillRequests(
@@ -317,9 +333,14 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
     }
   }, [row.id, row.status])
 
-  // D-11: sin fines comerciales, Gestionar tiene 2 pasos (Tributos y Pago).
-  // D-18: siempre hay paso Tributos (todo envío tiene ID de declaración de Zonos).
-  const steps = row.commercial ? ['Tributos', 'Pago', 'Factura E'] : ['Tributos', 'Pago']
+  // D-11 + D-38: Tributos solo con Zonos; Factura E solo con fines comerciales.
+  const usesZonos = rowUsesZonos(row)
+  const stepKeys: readonly StepKey[] = [
+    ...(usesZonos ? (['TRIBUTOS'] as const) : []),
+    'PAGO',
+    ...(row.commercial ? (['FACTURA'] as const) : []),
+  ]
+  const steps = stepKeys.map((key) => STEP_TITLES[key])
   const details = shipmentDetails(row)
   // D-12: el costo se calcula (servicio por tramo de peso + ARCA + representación).
   const cost = shipmentCost(row)
@@ -330,32 +351,40 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   const DECLARED_USD = formatUsd(details.articles.reduce((sum, a) => sum + a.quantity * a.unitPriceUsd, 0))
   // PAQ-04: el peso volumétrico solo se informa en los servicios que lo usan (EMS Paquetería).
   const VOLUMETRIC = cost.usesVolumetric && cost.volumetricKg !== null ? formatWeightKg(cost.volumetricKg) : '-'
-  const zonosItems = [...details.articles, ...(largeArticleList ? LARGE_ARTICLE_LIST : [])].map((a) => ({
+  // D-38: con Zonos y sin fines comerciales no hay artículos en Correo → no hay tabla «Datos para declarar».
+  const zonosItems = [...details.articles, ...(largeArticleList && !contentDeclaredInZonos(row) ? LARGE_ARTICLE_LIST : [])].map((a) => ({
     name: a.name,
     code: a.code,
     qty: `${a.quantity} u.`,
     value: formatUsd(a.unitPriceUsd),
   }))
+  /** D-40: los artículos sin fines comerciales no tienen posición arancelaria. */
+  const showZonosCode = zonosItems.some((item) => item.code !== '')
 
   useEffect(() => {
     setFlowStep(
       view === 'TRIBUTOS' ? 'TRIBUTOS' : view === 'FACTURA' ? 'FACTURA_E' : view === 'EXITO' || view === 'ERROR' ? 'EXITO' : 'PAGO',
     )
   }, [view])
-  const currentStep = view === 'TRIBUTOS' ? 0 : view === 'FACTURA' ? 2 : 1
+  const currentKey: StepKey = view === 'TRIBUTOS' ? 'TRIBUTOS' : view === 'FACTURA' ? 'FACTURA' : 'PAGO'
+  const currentStep = Math.max(0, stepKeys.indexOf(currentKey))
   /**
    * D-21 (02/12/2026): el stepper es clicable. Se puede volver a cualquier paso
    * anterior y avanzar solo a los pasos ya habilitados: Pago cuando Tributos está
    * hecho (ID registrado) o el envío ya está pago; Factura E cuando está pago.
    */
-  const tributosDone = row.paid || row.status === 'PREPAGADO_ZONOS'
+  // Sin Zonos no hay Tributos: el pago se habilita de entrada.
+  const tributosDone = !usesZonos || row.paid || row.status === 'PREPAGADO_ZONOS'
   const invoiceDone = row.commercial && row.status === 'LISTO'
-  const stepDone = [tributosDone, row.paid, invoiceDone]
-  const canSelectStep = (index: number) => (index === 0 ? true : index === 1 ? tributosDone : row.paid)
+  const doneByKey: Record<StepKey, boolean> = { TRIBUTOS: tributosDone, PAGO: row.paid, FACTURA: invoiceDone }
+  const stepDone = stepKeys.map((key) => doneByKey[key])
+  const canSelectByKey: Record<StepKey, boolean> = { TRIBUTOS: true, PAGO: tributosDone, FACTURA: row.paid }
+  const canSelectStep = (index: number) => canSelectByKey[stepKeys[index] ?? 'PAGO']
   const selectStep = (index: number) => {
     setPayPhase(null)
-    if (index === 0) return setView('TRIBUTOS')
-    if (index === 1) return setView(row.paid ? 'PAGADO' : 'PAGO')
+    const key = stepKeys[index]
+    if (key === 'TRIBUTOS') return setView('TRIBUTOS')
+    if (key === 'PAGO') return setView(row.paid ? 'PAGADO' : 'PAGO')
     setView('FACTURA')
   }
 
@@ -408,7 +437,8 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   const handlePaid = () => {
     setPayPhase(null)
     const tracking = row.tracking ?? newTracking()
-    if (zonosLink === 'ok') {
+    // D-38: sin Zonos no hay declaración que asociar al N° de seguimiento.
+    if (!usesZonos || zonosLink === 'ok') {
       updateInternationalShipment(row.id, {
         paid: true,
         tracking,
@@ -426,7 +456,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
 
   /**
    * «Renovar ID declaración» (Pago y Factura E): vuelve a Tributos en el estado «ID de declaración
-   * caducado» (Figma 16280:45843), con el ID vencido marcado, para cargar uno nuevo (D-22, D-35).
+   * caducado» (Figma 16135:38698), con el ID vencido marcado, para cargar uno nuevo (D-22, D-35).
    */
   const renewZonosId = () => {
     setZonosId(row.zonosId ?? '')
@@ -564,7 +594,8 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
         <div className={styles.main}>
           {/* «Stepper gestionar» (Figma 15947:35918): 834 de ancho, 80 de alto, a la altura del Resumen.
               Con 2 pasos (sin fines comerciales) usa la variante segmentada (16297:38199, D-32). */}
-          {steps.length > 0 && (
+          {/* D-38: sin Zonos y sin fines comerciales hay un solo paso (Pago): sin stepper, solo el título. */}
+          {steps.length > 1 && (
             <StepFlow
               steps={steps}
               current={currentStep}
@@ -607,8 +638,10 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
               </div>
               <p className={styles.helper}>Tenés 5 días para pagar el envío. Si no, Zonos anula el prepago y no te cobra nada.</p>
 
-              {/* Figma 16280:45487 (03/12/2026): siempre visible, fuera del acordeón. Con muchos
+              {/* Figma 16262:39603 (03/12/2026): siempre visible, fuera del acordeón. Con muchos
                   artículos la tabla tiene scroll interno (variante «Con scroll», 16418:39029). */}
+              {/* D-38: sin artículos cargados (contenido declarado solo en Zonos) no hay tabla de datos. */}
+              {zonosItems.length > 0 && (
               <div className={styles.zonosData}>
                 <h3 className={styles.subTitle}>Datos para declarar en Zonos</h3>
                 <p className={styles.text}>
@@ -620,7 +653,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                     <thead ref={trackZonosHeadHeight}>
                       <tr>
                         <th>Artículo</th>
-                        <th>Posición arancelaria</th>
+                        {showZonosCode && <th>Posición arancelaria</th>}
                         <th>Cantidad</th>
                         <th>Valor unitario</th>
                       </tr>
@@ -629,7 +662,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                       {zonosItems.map((item, index) => (
                         <tr key={`${item.name}-${index}`}>
                           <td>{item.name}</td>
-                          <td>{item.code}</td>
+                          {showZonosCode && <td>{item.code}</td>}
                           <td>{item.qty}</td>
                           <td>
                             <strong>{item.value}</strong>
@@ -640,6 +673,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                   </table>
                 </div>
               </div>
+              )}
 
               <div className={styles.howTo}>
                 <button
@@ -717,7 +751,8 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
               )}
               {view === 'PAGADO' && paidBanner === 'ok' && (
                 <Alert tone="success" title={`Envío pagado · ${TOTAL}`}>
-                  N° de seguimiento: {row.tracking}. Zonos asoció la declaración {row.zonosId} a este N° de seguimiento.
+                  N° de seguimiento: {row.tracking}.
+                  {usesZonos && ` Zonos asoció la declaración ${row.zonosId ?? ''} a este N° de seguimiento.`}
                 </Alert>
               )}
               {view === 'PAGADO' && paidBanner === 'kept' && (
@@ -903,7 +938,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
               Cancelar
             </Button>
             <div className={styles.actionsEnd}>
-              {(view === 'PAGO' || (view === 'PAGADO' && paidBanner === 'id-expired')) && (
+              {usesZonos && (view === 'PAGO' || (view === 'PAGADO' && paidBanner === 'id-expired')) && (
                 <Button variant="secondary" size="step" onClick={() => setView('TRIBUTOS')}>
                   Atrás
                 </Button>

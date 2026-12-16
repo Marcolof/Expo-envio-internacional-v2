@@ -11,6 +11,7 @@ import { setFlowStep } from '@/demo/flow/flowProgress'
 import { ScopeSwitch } from '../components/ScopeSwitch'
 import {
   STATUS_LABELS,
+  rowUsesZonos,
   canDelete,
   canModify,
   removeInternationalShipment,
@@ -155,8 +156,12 @@ function invoiceCell(row: InternationalShipmentRow) {
   )
 }
 
-/** Columna «Declaración Zonos»: el ID o «Pendiente». D-18: todo envío tiene ID de Zonos. */
+/**
+ * Columna «Declaración Zonos»: el ID o «Pendiente». D-38 (ambiente QA, 15/12/2026): destino sin
+ * Zonos → «No aplica». Con Zonos y sin fines comerciales, el contenido se declara en Zonos.
+ */
 function zonosCell(row: InternationalShipmentRow) {
+  if (!rowUsesZonos(row)) return 'No aplica'
   return row.zonosId ?? 'Pendiente'
 }
 

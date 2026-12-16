@@ -17,6 +17,12 @@ export type InternationalShipmentStatus =
   | 'COTIZACION_VENCIDA'
   | 'LISTO'
   | 'CADUCADO'
+  /** D-38 (ambiente QA, 15/12/2026): destino sin Zonos, todavía sin pagar. */
+  | 'PENDIENTE_PAGO'
+  /** Ambiente QA (15/12/2026): la factura E se está validando con ARCA. */
+  | 'VALIDANDO_FE'
+  /** Ambiente QA (15/12/2026): estado intermedio mientras se genera el número de seguimiento. */
+  | 'GENERANDO_TT'
 
 /** Detalle del envío que usan Gestionar, el pago y el Éxito (cada fila conserva el suyo). */
 export interface ShipmentArticle {
@@ -46,6 +52,11 @@ export interface InternationalShipmentRow {
   readonly destination: string
   /** ID de declaración de Zonos o null si falta. */
   readonly zonosId: string | null
+  /**
+   * D-38: el destino va con Zonos. Sin el dato (filas guardadas antes del 15/12/2026) se toma
+   * con Zonos. Sin Zonos no hay ID de declaración ni paso Tributos, y Correo declara el contenido.
+   */
+  readonly zonos?: boolean
   readonly commercial: boolean
   readonly category: string
   readonly tracking: string | null
@@ -63,16 +74,14 @@ export interface InternationalShipmentRow {
 /**
  * Caso de ejemplo único (carpeta «Envio internacionales figma»,
  * `modules/documentation/caso-de-ejemplo.md`, 30/11 y 01/12/2026).
- * Sin fines comerciales: Uruguay, 3 artículos, USD 450,00, 12 kg → $93.800,00 (D-12, D-30).
+ * Sin fines comerciales: España (antes Uruguay, PM-19), 12 kg → $93.800,00 (D-12, D-30). Sin artículos desde D-38 (contenido en Zonos).
  */
 const GIFT_DETAILS: ShipmentDetails = {
   service: 'Encomienda Internacional',
   sender: 'Sofía Gómez',
-  articles: [
-    { name: 'Remera de algodón', code: '61.09', quantity: 3, unitPriceUsd: 30, unitWeightKg: 0.5 },
-    { name: 'Libro', code: '49.01', quantity: 3, unitPriceUsd: 40, unitWeightKg: 1.5 },
-    { name: 'Termo de acero', code: '96.17', quantity: 3, unitPriceUsd: 80, unitWeightKg: 2 },
-  ],
+  // D-38: destino con Zonos y sin fines comerciales → el contenido se declara en Zonos,
+  // no hay artículos cargados en Correo (Gestionar: «Artículos: Se declara en Zonos», sin tabla).
+  articles: [],
   measures: '50 × 40 × 30 cm',
   weightKg: 12,
   customsRepresentation: true,
@@ -94,16 +103,13 @@ const COMMERCIAL_DETAILS: ShipmentDetails = {
 
 /**
  * Sin fines comerciales · Ayuda familiar (caso-de-ejemplo.md §7.2, 02/12/2026):
- * España, 3 artículos, USD 210,00, 5 kg con embalaje → $41.203,27.
+ * España, 5 kg con embalaje → $41.203,27. Sin artículos desde D-38 (contenido en Zonos).
  */
 const FAMILY_AID_DETAILS: ShipmentDetails = {
   service: 'Encomienda Internacional',
   sender: 'Sofía Gómez',
-  articles: [
-    { name: 'Campera de abrigo', code: '62.01', quantity: 2, unitPriceUsd: 60, unitWeightKg: 1.2 },
-    { name: 'Bufanda de lana', code: '61.17', quantity: 3, unitPriceUsd: 15, unitWeightKg: 0.3 },
-    { name: 'Útiles escolares (kit)', code: '48.20', quantity: 3, unitPriceUsd: 15, unitWeightKg: 0.5 },
-  ],
+  // D-38: España va con Zonos; sin fines comerciales el contenido se declara en Zonos.
+  articles: [],
   measures: '40 × 30 × 30 cm',
   weightKg: 5,
   customsRepresentation: true,
@@ -142,22 +148,51 @@ export const STATUS_LABELS: Record<InternationalShipmentStatus, string> = {
   COTIZACION_VENCIDA: 'Cotización vencida',
   LISTO: 'Lista para llevar a sucursal hasta el',
   CADUCADO: 'Caducado',
+  PENDIENTE_PAGO: 'Pendiente de pago',
+  VALIDANDO_FE: 'Validando Factura E (ARCA)',
+  GENERANDO_TT: 'Obteniendo datos del envío (generando T&T)',
+}
+
+/** D-38: el envío va con Zonos (las filas viejas, sin el dato, van con Zonos). */
+export function rowUsesZonos(row: Pick<InternationalShipmentRow, 'zonos'>): boolean {
+  return row.zonos !== false
+}
+
+/**
+ * D-38: sin fines comerciales y con Zonos, el contenido se declara solo en Zonos: el envío no
+ * tiene artículos cargados en Correo.
+ */
+export function contentDeclaredInZonos(row: Pick<InternationalShipmentRow, 'zonos' | 'commercial'>): boolean {
+  return rowUsesZonos(row) && !row.commercial
 }
 
 /** Caso de ejemplo: sucursal de imposición 9 de Julio. */
 const ORIGIN = 'Sucursal 9 de Julio (Buenos Aires)'
-const DEST_NO_COMMERCIAL = 'Uruguay - Montevideo'
+// PM-19 (16/12/2026): el caso de ejemplo sin fines con Zonos va a España (Uruguay no tiene Zonos).
+const DEST_NO_COMMERCIAL = 'España - Madrid'
 const DEST_COMMERCIAL = 'Estados Unidos - Houston'
 
 const GIFT = { originBranch: ORIGIN, recipient: 'Juan Perez', destination: DEST_NO_COMMERCIAL, commercial: false, category: 'Regalo', details: GIFT_DETAILS }
 const COMMERCIAL = { originBranch: ORIGIN, recipient: 'Juan Perez', destination: DEST_COMMERCIAL, commercial: true, category: 'Venta de mercadería', details: COMMERCIAL_DETAILS }
+/** D-38: destinos sin Zonos (ambiente QA, 15/12/2026). */
+const NO_ZONOS_GIFT_DETAILS: ShipmentDetails = {
+  service: 'EMS Paquetería',
+  sender: 'Sofía Gómez',
+  articles: [{ name: 'Antiparras de natación', code: '', quantity: 2, unitPriceUsd: 350, unitWeightKg: 0.15 }],
+  measures: '10 × 10 × 10 cm',
+  weightKg: 1,
+  customsRepresentation: true,
+}
+const NO_ZONOS_GIFT = { originBranch: ORIGIN, recipient: 'Juan Perez', destination: 'Andorra - Andorra la Vella', commercial: false, category: 'Regalo', details: NO_ZONOS_GIFT_DETAILS, zonos: false }
+const NO_ZONOS_COMMERCIAL = { originBranch: ORIGIN, recipient: 'Juan Perez', destination: 'Brasil - Río de Janeiro', commercial: true, category: 'Venta de mercadería', details: COMMERCIAL_DETAILS, zonos: false }
+
 const FAMILY_AID = { originBranch: ORIGIN, recipient: 'Lucía Pérez', destination: 'España - Madrid', commercial: false, category: 'Ayuda familiar', details: FAMILY_AID_DETAILS }
 
 /**
  * Un caso por estado y tipo de envío: Figma «Mis envíos · todos los estados» (16296:37157,
  * sección Gestionar EDGE CASES 16291:50912). Destinos y montos de ejemplo.
- * D-18 (02/12/2026): se quitó la fila «Pendiente de pago» de destino sin Zonos; todo envío
- * tiene ID de declaración de Zonos.
+ * D-38 (15/12/2026, reemplaza D-18): vuelven los destinos sin Zonos (filas n1 a n4, con
+ * «No aplica» en Declaración Zonos) y los estados nuevos vistos en el ambiente QA.
  */
 const FIGMA_ROWS: readonly InternationalShipmentRow[] = [
   { id: 'f1', date: '26/11/2026', ...GIFT, zonosId: null, tracking: null, status: 'PENDIENTE_ZONOS', paid: false },
@@ -172,10 +207,15 @@ const FIGMA_ROWS: readonly InternationalShipmentRow[] = [
   { id: 'f11', date: '26/11/2026', ...COMMERCIAL, zonosId: 'ZN6R2T9W4K8MP', tracking: 'RR967910755AR', status: 'CADUCADO', paid: true },
   // 02/12/2026: caso Ayuda familiar (caso-de-ejemplo.md §7.2), también visible en el Backoffice.
   { id: 'f12', date: '27/11/2026', ...FAMILY_AID, zonosId: 'ZN3F8M1C6V5QT', tracking: 'RR967910769AR', status: 'LISTO', readyUntil: '27/12/2026', paid: true },
+  // D-38 (15/12/2026): destinos sin Zonos y estados nuevos vistos en el ambiente QA.
+  { id: 'n1', date: '15/12/2026', ...NO_ZONOS_GIFT, zonosId: null, tracking: null, status: 'PENDIENTE_PAGO', paid: false },
+  { id: 'n2', date: '15/12/2026', ...NO_ZONOS_COMMERCIAL, zonosId: null, tracking: null, status: 'PENDIENTE_PAGO', paid: false },
+  { id: 'n3', date: '15/12/2026', ...NO_ZONOS_COMMERCIAL, zonosId: null, tracking: 'EE967910768AR', status: 'VALIDANDO_FE', paid: true, invoiceE: '0002-00009997' },
+  { id: 'n4', date: '15/12/2026', ...NO_ZONOS_GIFT, zonosId: null, tracking: null, status: 'GENERANDO_TT', paid: true },
 ]
 
-// v5 (02/12/2026): suma la fila Ayuda familiar; la clave nueva descarta lo guardado antes.
-const STORAGE_KEY = 'micorreo-maqueta:envios-internacionales:v5'
+// v6 (15/12/2026): D-38, filas sin Zonos y estados nuevos; la clave nueva descarta lo guardado antes.
+const STORAGE_KEY = 'micorreo-maqueta:envios-internacionales:v10'
 const listeners = new Set<() => void>()
 
 function load(): readonly InternationalShipmentRow[] {
@@ -248,7 +288,22 @@ export function canDelete(row: InternationalShipmentRow): boolean {
 export function createDemoShipment(
   step: 'TRIBUTOS' | 'PAGO' | 'FACTURA_E' | 'EXITO',
   commercial: boolean,
+  zonos = true,
 ): string {
+  // D-38: sin Zonos no hay paso Tributos; el salto a Tributos arranca en Pago.
+  if (!zonos) {
+    const noZonos = commercial ? NO_ZONOS_COMMERCIAL : NO_ZONOS_GIFT
+    const base = { ...noZonos, date: '30/11/2026', zonosId: null }
+    switch (step) {
+      case 'TRIBUTOS':
+      case 'PAGO':
+        return addInternationalShipment({ ...base, tracking: null, status: 'PENDIENTE_PAGO', paid: false }, DEMO_PREFIX)
+      case 'FACTURA_E':
+        return addInternationalShipment({ ...NO_ZONOS_COMMERCIAL, date: '30/11/2026', zonosId: null, tracking: 'EE123456785AR', status: 'PENDIENTE_FE', paid: true }, DEMO_PREFIX)
+      case 'EXITO':
+        return addInternationalShipment({ ...base, tracking: 'EE123456785AR', status: 'LISTO', readyUntil: '30/12/2026', paid: true }, DEMO_PREFIX)
+    }
+  }
   const base = {
     date: '30/11/2026',
     originBranch: 'Sucursal 9 de Julio (Buenos Aires)',

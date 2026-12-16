@@ -115,6 +115,28 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
     ],
   },
   {
+    // D-38 (15/12/2026): hay destinos con Zonos y sin Zonos. La lista es dinámica en el producto.
+    id: 'zonos-destino',
+    title: 'Zonos · destino',
+    controls: [
+      {
+        id: 'zonosDestino',
+        type: 'select',
+        label: 'El destino va con Zonos',
+        options: [
+          { value: 'pais', label: 'Según el país (ejemplo: España con Zonos; Uruguay, Andorra, Brasil y Chile sin Zonos)' },
+          { value: 'con', label: 'Siempre con Zonos' },
+          { value: 'sin', label: 'Siempre sin Zonos' },
+        ],
+        defaultValue: 'pais',
+        routes: ['/internacional'],
+        steps: ['DECLARACION', 'PAQUETE', 'ORIGEN', 'DESTINO'],
+        howToTest: 'Sin fines comerciales y con Zonos, el paso 1 no pide artículos: solo confirmar que el contenido se declara en Zonos. Sin Zonos, Gestionar no tiene paso Tributos.',
+        ready: true,
+      },
+    ],
+  },
+  {
     id: 'zonos-articulos',
     title: 'Zonos · artículos',
     controls: [
@@ -124,12 +146,35 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
         label: 'Contenido declarado',
         options: [
           { value: 'ok', label: 'Contenido permitido para el destino' },
+          { value: 'avisos', label: 'Permitido, con avisos de Zonos (requisitos, información, costos)' },
           { value: 'block', label: 'Contenido no permitido para el destino' },
         ],
         defaultValue: 'ok',
         routes: ['/internacional'],
         steps: ['DECLARACION'],
-        howToTest: 'Elegí un país y agregá un artículo en el paso 1 (Figma 11695:15714).',
+        howToTest: 'Elegí un país y agregá un artículo en el paso 1 (Figma 11695:15714). Los avisos de Zonos aparecen solo con fines comerciales, debajo de los totales (PM-21, Figma 16881:46971: texto genérico de DEV, link «Ver documento PDF» y X para cerrar).',
+        ready: true,
+      },
+    ],
+  },
+  {
+    id: 'vuce',
+    title: 'VUCE · posición arancelaria',
+    controls: [
+      {
+        id: 'vuceRespuesta',
+        type: 'select',
+        label: 'Respuesta de VUCE',
+        options: [
+          { value: 'ok', label: 'Devuelve sugerencias' },
+          { value: 'sin-resultados', label: 'Sin resultados (02c)' },
+          { value: 'error', label: 'Error de VUCE, con Reintentar y carga a mano (02d, 02e)' },
+        ],
+        defaultValue: 'ok',
+        routes: ['/internacional'],
+        steps: ['DECLARACION'],
+        howToTest:
+          'Con fines comerciales: «Agregar artículo» y escribí 3 letras o más en la descripción. Con error, «Ingresar la posición a mano» pide el código con formato 0000.00.00.000A (D-41, Figma 12804:20392).',
         ready: true,
       },
     ],
@@ -161,7 +206,7 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
         defaultValue: false,
         routes: ['/internacional/envios/'],
         steps: ['TRIBUTOS'],
-        howToTest: 'Gestionar › Tributos: la tabla «Datos para declarar en Zonos» muestra 5 filas y el resto con scroll.',
+        howToTest: 'Gestionar › Tributos con fines comerciales: la tabla «Datos para declarar en Zonos» muestra 5 filas y el resto con scroll. Sin fines comerciales con Zonos no hay tabla: el contenido se declara en Zonos (D-38).',
         ready: true,
       },
       {

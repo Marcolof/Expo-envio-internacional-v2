@@ -113,10 +113,12 @@ export function LabelPreviewPage() {
   const units = details.articles.reduce((sum, a) => sum + a.quantity, 0)
   const declaredKg = details.articles.reduce((sum, a) => sum + a.quantity * a.unitWeightKg, 0)
   const first = details.articles[0]
-  /** Dirección del destinatario del caso de ejemplo (la fila no la guarda): comercial → Houston, sin fines → Montevideo. */
+  /** Dirección del destinatario del caso de ejemplo (la fila no la guarda): comercial → Houston, España → Madrid (PM-19), resto → Montevideo. */
   const recipientAddress = row.commercial
     ? { company: 'Houston Imports LLC', street: '1200 Main St', zip: '77002', region: 'Texas', phone: '713 555 0100' }
-    : { company: 'Distribuidora del Plata', street: 'Av. 18 de Julio 1234, apto. 5', zip: '11200', region: 'Montevideo', phone: '30 12345678' }
+    : iso === 'ES'
+      ? { company: 'Distribuidora del Plata', street: 'Calle de Alcalá 123, 4.º B', zip: '28009', region: 'Madrid', phone: '612 345 678' }
+      : { company: 'Distribuidora del Plata', street: 'Av. 18 de Julio 1234, apto. 5', zip: '11200', region: 'Montevideo', phone: '30 12345678' }
 
   return (
     <main className={styles.viewer} aria-label="Visor de PDF (maqueta)">
@@ -234,7 +236,10 @@ export function LabelPreviewPage() {
               <div className={styles.section}>
                 <strong className={styles.t82}>CONTENIDO · {row.category.toUpperCase()}</strong>
                 <span className={styles.t82}>
-                  {details.articles.length <= 3
+                  {/* D-38: con Zonos y sin fines comerciales el contenido no se carga en Correo. */}
+                  {details.articles.length === 0
+                    ? 'Se declara en Zonos'
+                    : details.articles.length <= 3
                     ? details.articles.map((a) => `${a.name} x${a.quantity}`).join(' · ')
                     : `${details.articles.length} artículos · ${units} u.`}
                 </span>

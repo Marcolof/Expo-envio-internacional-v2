@@ -173,7 +173,7 @@ const DESTINATIONS: Record<string, { readonly destination: Destination; readonly
   España: {
     destination: {
       country: 'España',
-      region: 'Países del resto del mundo',
+      region: 'Países de Europa',
       state: 'Madrid',
       city: 'Madrid',
       zip: '28013',
@@ -208,7 +208,7 @@ function toIso(date: string, id: string): string {
 
 function boStatus(row: InternationalShipmentRow): BoStatus {
   if (row.status === 'CADUCADO') return 'CADUCADO'
-  if (row.status === 'PENDIENTE_FE') return 'PENDIENTE_FE'
+  if (row.status === 'PENDIENTE_FE' || row.status === 'VALIDANDO_FE') return 'PENDIENTE_FE'
   return 'PAGADO'
 }
 
@@ -222,7 +222,8 @@ export function toBoShipment(row: InternationalShipmentRow): BoShipment {
    * costo se recalcula con ese peso.
    */
   const articles = full.articles.slice(0, 1)
-  const weightKg = round3(articles.reduce((sum, a) => sum + a.quantity * a.unitWeightKg, 0))
+  // D-38: sin artículos (contenido declarado solo en Zonos) se usa el peso del paquete.
+  const weightKg = articles.length === 0 ? full.weightKg : round3(articles.reduce((sum, a) => sum + a.quantity * a.unitWeightKg, 0))
   const declaredUsd = articles.reduce((sum, a) => sum + a.quantity * a.unitPriceUsd, 0)
   const details = { ...full, articles, weightKg }
   const base = computeShipmentCost({

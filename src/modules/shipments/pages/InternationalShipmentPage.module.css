@@ -137,24 +137,30 @@
  */
 .originContainer {
   container-type: inline-size;
-  width: 100%;
-}
-
-/* `--origin-field-min-width` es el piso de ancho de cada Select/Input de esta
- * sección (300px en escritorio, 260px en responsive). Se define acá arriba y
- * la usa `.originField`, así el breakpoint vive en un solo lugar. */
-.originLayout {
-  --origin-field-min-width: 300px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: var(--space-8);
   width: 100%;
 }
 
-/* Debajo de este ancho de contenedor, el mapa pasa a ir abajo de los campos,
- * no al lado (columna única, como en la referencia mobile). 700px ≈ dos
- * campos de 300px + el gap + un mapa mínimamente usable. */
-@container (max-width: 700px) {
+/* `--origin-field-min-width` es el piso de ancho de cada Select/Input de esta
+ * sección (240px con el mapa al lado, 260px con el mapa abajo). */
+.originLayout {
+  --origin-field-min-width: 240px;
+  display: grid;
+  grid-template-columns: minmax(var(--origin-field-min-width), 1fr) minmax(0, 1fr);
+  gap: var(--space-8);
+  width: 100%;
+}
+
+/* Debajo de este ancho de contenedor, el mapa pasa a ir abajo de los campos
+ * (columna única, como en la referencia mobile). 500px = campo mínimo de 240px
+ * + gap de 32px + mapa de ~228px (el placeholder tiene piso de 200px). Antes era 700px, y el mapa bajaba cuando
+ * todavía había lugar para los dos.
+ * Es un valor fijo (único lugar): CSS no admite variables dentro de la
+ * condición de `@container`, y el contenedor (`.originContainer`) mide el
+ * ancho real de la columna izquierda, no el del viewport. */
+@container (max-width: 500px) {
   .originLayout {
     --origin-field-min-width: 260px;
     grid-template-columns: 1fr;
@@ -423,3 +429,25 @@
   gap: var(--space-4);
   width: 100%;
 }
+
+/* PM-21 (Figma 16881:46970): avisos de Zonos apilados, separados por spacing-3. */
+.zonosNotices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Link del aviso de Zonos, debajo del texto (Figma 16881:46971). */
+.alertLink {
+  display: block;
+  margin-top: var(--space-2);
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--text-link);
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+

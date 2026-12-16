@@ -43,7 +43,9 @@ confirmar, etc.). No forma parte del producto.
 
 La lista trae un envío por estado, con y sin fines comerciales: pendiente de
 declaración en Zonos, prepagado en Zonos, pendiente de pago (destino sin Zonos),
-cotización vencida, pendiente de factura E, lista para llevar a sucursal y caducado.
+cotización vencida, pendiente de factura E, validando factura E (ARCA), obteniendo datos
+del envío (generando T&T), lista para llevar a sucursal y caducado. Los destinos sin Zonos
+muestran «No aplica» en Declaración Zonos (D-38).
 Cada «Gestionar» abre el paso que corresponde a su estado.
 
 ## Deploy en Vercel

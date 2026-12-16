@@ -106,3 +106,26 @@
   gap: var(--space-4);
   width: 100%;
 }
+
+/* D-40: total del modal sin fines comerciales («Total: USD 0,00 · 0,000 kg»). */
+.simpleTotal {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+/* 02e · posición arancelaria a mano (D-41) */
+.manualBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.manualBlock > :first-child {
+  align-self: stretch;
+}
+
+.manualBack {
+  padding: 0;
+}

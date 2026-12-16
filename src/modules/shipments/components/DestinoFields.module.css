@@ -72,6 +72,20 @@
   line-height: var(--line-height-normal);
 }
 
+/* Calle (40) y Altura (10), ambiente QA 15/12/2026. */
+.streetRow {
+  display: grid;
+  grid-template-columns: 3fr 1fr;
+  gap: var(--space-4);
+  width: 100%;
+}
+
+@media (max-width: 767px) {
+  .streetRow {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Input + contador de caracteres de una línea de dirección. */
 .addressLineGroup {
   display: flex;

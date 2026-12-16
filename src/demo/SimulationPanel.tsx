@@ -20,7 +20,7 @@ import {
   useFlowStep,
 } from './flow/flowProgress'
 import type { FlowStepId } from './flow/flowProgress'
-import { ACCOUNT_GROUP_ID, SIMULATION_GROUPS, controlAppliesTo, useSimulation } from './simulation'
+import { ACCOUNT_GROUP_ID, SIMULATION_GROUPS, controlAppliesTo, useSimulated, useSimulation } from './simulation'
 import type { SimulationControl, SimulationGroup } from './simulation'
 import { DEFAULT_SIMULATION } from './simulation/simulation.config'
 import styles from './SimulationPanel.module.css'
@@ -190,7 +190,12 @@ function FlowStepper() {
   const current = useFlowStep()
   const { commercial, autofill } = useFlowOptions()
   const setCommercial = setFlowCommercial
-  const steps = FLOW_STEPS.filter((step) => commercial || step.commercialOnly !== true)
+  // D-38 y PM-19: el caso de ejemplo (España / Estados Unidos) va con Zonos, salvo que el panel fuerce «sin Zonos».
+  const zonosDestino = useSimulated<string>('zonosDestino')
+  // D-38: sin Zonos, Gestionar no tiene paso Tributos.
+  const steps = FLOW_STEPS.filter(
+    (step) => (commercial || step.commercialOnly !== true) && (zonosDestino !== 'sin' || step.id !== 'TRIBUTOS'),
+  )
   const currentIndex = steps.findIndex((step) => step.id === current)
 
   const jump = (id: FlowStepId) => {
@@ -202,7 +207,7 @@ function FlowStepper() {
       navigate('/internacional/envios')
       return
     }
-    const shipmentId = createDemoShipment(id as 'TRIBUTOS' | 'PAGO' | 'FACTURA_E' | 'EXITO', commercial)
+    const shipmentId = createDemoShipment(id as 'TRIBUTOS' | 'PAGO' | 'FACTURA_E' | 'EXITO', commercial, zonosDestino !== 'sin')
     navigate(`/internacional/envios/${shipmentId}/gestionar?${DEMO_STEP_PARAM}=${id}`)
   }
 

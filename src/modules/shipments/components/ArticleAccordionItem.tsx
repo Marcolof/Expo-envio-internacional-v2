@@ -100,10 +100,13 @@ export function ArticleAccordionItem({
       {open && (
         <>
           <div className={styles.rows}>
-            <div className={styles.row}>
-              <span className={styles.rowLabel}>Posición arancelaria</span>
-              <span className={styles.rowValue}>{article.harmonizedCode}</span>
-            </div>
+            {/* D-40: sin fines comerciales no hay posición arancelaria (DEV todavía muestra la fila vacía). */}
+            {article.harmonizedCode !== '' && (
+              <div className={styles.row}>
+                <span className={styles.rowLabel}>Posición arancelaria</span>
+                <span className={styles.rowValue}>{article.harmonizedCode}</span>
+              </div>
+            )}
             {/* Figma 11695:15088. El modal todavía no pide la unidad: se muestra «Unidad». */}
             <div className={styles.row}>
               <span className={styles.rowLabel}>Unidad de medida</span>

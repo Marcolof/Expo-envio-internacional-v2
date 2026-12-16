@@ -77,6 +77,50 @@
   box-shadow: var(--shadow-dropdown);
 }
 
+/* 02c / 02d · sin resultados y error de VUCE (D-41) */
+.suggestionsMessage,
+.suggestionsError {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.suggestionsError {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.suggestionsMessageText {
+  margin: 0;
+}
+
+.suggestionsActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.suggestionsLink {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-link);
+  font: inherit;
+  cursor: pointer;
+}
+
+.suggestionsLink:hover {
+  text-decoration: underline;
+}
+
+.suggestionsLink:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
 .suggestionsLoading {
   display: flex;
   align-items: center;

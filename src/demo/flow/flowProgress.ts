@@ -66,8 +66,6 @@ export function useFlowStep(): FlowStepId | null {
 
 /* --- Autocompletar con datos de ejemplo ------------------------------------ */
 
-const AUTOFILL_KEY = 'micorreo-maqueta:autocompletar'
-
 interface FlowOptions {
   /** Los saltos del stepper y el switch completan los campos con datos de ejemplo. */
   readonly autofill: boolean
@@ -79,15 +77,9 @@ interface FlowOptions {
   readonly clearRequest: number
 }
 
-function readAutofill(): boolean {
-  try {
-    return window.localStorage.getItem(AUTOFILL_KEY) !== 'false'
-  } catch {
-    return true
-  }
-}
-
-let options: FlowOptions = { autofill: readAutofill(), commercial: false, fillRequest: 0, clearRequest: 0 }
+// Pedido del usuario (15/12/2026): «Completar con datos de ejemplo» arranca siempre apagado
+// (no se recuerda entre recargas). Los datos se completan solo al prenderlo.
+let options: FlowOptions = { autofill: false, commercial: false, fillRequest: 0, clearRequest: 0 }
 const optionListeners = new Set<() => void>()
 
 function commitOptions(next: FlowOptions) {
@@ -96,11 +88,6 @@ function commitOptions(next: FlowOptions) {
 }
 
 export function setAutofill(value: boolean) {
-  try {
-    window.localStorage.setItem(AUTOFILL_KEY, String(value))
-  } catch {
-    // Sin almacenamiento: queda en memoria.
-  }
   // Al prenderlo se completa la pantalla actual; al apagarlo se vacía.
   commitOptions({
     ...options,
