@@ -724,3 +724,8 @@
   color: var(--text-secondary);
   font-size: var(--font-size-sm);
 }
+
+/* D-49: casilla «no es necesario declarar este envío» debajo del ID de declaración. */
+.zonosNotRequired {
+  margin-top: var(--space-2);
+}

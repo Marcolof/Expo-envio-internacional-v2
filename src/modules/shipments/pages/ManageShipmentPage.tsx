@@ -5,6 +5,7 @@ import { countryName } from '@/shared/lib/worldCountries'
 import { PageContainer } from '@/shared/layout/PageContainer'
 import { Alert } from '@/shared/ui/Alert'
 import { Button } from '@/shared/ui/Button'
+import { Checkbox } from '@/shared/ui/Checkbox'
 import { Input } from '@/shared/ui/Input'
 import { Modal } from '@/shared/ui/Modal'
 import { StepFlow } from '@/shared/ui/StepFlow'
@@ -307,6 +308,11 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   const [invoiceIdExpired, setInvoiceIdExpired] = useState(false)
   /** D-22: entró a Tributos con «Renovar ID declaración»; al confirmar el ID nuevo sigue a Factura E. */
   const [renewingId, setRenewingId] = useState(false)
+  /**
+   * D-49: Zonos indicó que el envío no se declara en la app (por ejemplo, documentos) y no entrega
+   * ID de declaración. Con la casilla marcada el ID no se pide.
+   */
+  const [zonosNotRequired, setZonosNotRequired] = useState(false)
   const [invoice, setInvoice] = useState(row.invoiceE ?? (isDemo ? '0001-00012345' : ''))
 
   /** Switch del panel: completa o vacía el ID de declaración y la factura E de ejemplo. */
@@ -329,7 +335,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   // Regla FV v0.2: campos de formularios cortos (CTA deshabilitado con el campo vacío, FV-06);
   // al salir vacíos muestran su texto de soporte. Los errores de Zonos y ARCA siguen en su aviso.
   const manageForm = useFormValidation({
-    zonosId: zonosId.trim() === '' ? enterText('el ID de declaración') : null,
+    zonosId: zonosNotRequired || zonosId.trim() !== '' ? null : enterText('el ID de declaración'),
     invoice: invoice.trim() === '' ? enterText('el N° de factura E') : null,
   })
 
@@ -436,10 +442,13 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
 
   /* --- Tributos ----------------------------------------------------------- */
   const handleTributosNext = () => {
-    if (zonosCheck === 'invalid') return setZonosError('invalid')
-    if (zonosCheck === 'expired') return setZonosError('expired')
+    // D-49: con la casilla marcada no se valida ni se guarda un ID; el resto del recorrido sigue igual.
+    if (!zonosNotRequired) {
+      if (zonosCheck === 'invalid') return setZonosError('invalid')
+      if (zonosCheck === 'expired') return setZonosError('expired')
+    }
     setZonosError(null)
-    updateInternationalShipment(row.id, { zonosId: zonosId.trim() })
+    updateInternationalShipment(row.id, { zonosId: zonosNotRequired ? null : zonosId.trim() })
     if (row.paid) {
       setPaidBanner('kept')
       setInvoiceIdExpired(false)
@@ -695,6 +704,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                   placeholder="ID de declaración"
                   value={zonosId}
                   invalid={zonosError !== null}
+                  disabled={zonosNotRequired}
                   {...manageForm.field('zonosId')}
                   onChange={(event) => {
                     setZonosId(event.currentTarget.value.toUpperCase())
@@ -703,6 +713,17 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                 />
               </div>
               <p className={styles.helper}>Tenés 5 días para pagar el envío. Si no, Zonos anula el prepago y no te cobra nada.</p>
+              <Checkbox
+                id="zonos-not-required"
+                className={styles.zonosNotRequired}
+                label="Luego de hacer la declaración en Zonos, la aplicación me indicó que no es necesario declarar este envío en la app."
+                checked={zonosNotRequired}
+                onChange={(checked) => {
+                  setZonosNotRequired(checked)
+                  setZonosError(null)
+                  if (checked) setZonosId('')
+                }}
+              />
 
               {/* Figma 16262:39603 (03/12/2026): siempre visible, fuera del acordeón. Con muchos
                   artículos la tabla tiene scroll interno (variante «Con scroll», 16418:39029). */}
@@ -1017,7 +1038,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                 </Button>
               )}
               {view === 'TRIBUTOS' && (
-                <Button variant="primary" size="step" disabled={zonosId.trim() === ''} onClick={handleTributosNext}>
+                <Button variant="primary" size="step" disabled={!zonosNotRequired && zonosId.trim() === ''} onClick={handleTributosNext}>
                   Siguiente
                 </Button>
               )}
