@@ -8,6 +8,11 @@ export interface DeclaredArticle {
   readonly quantity: number
   readonly unitPriceUsd: number
   readonly unitWeightKg: number
+  /**
+   * PEI-294: país donde se fabricó el artículo («Hecho en»), código ISO 3166-1 alfa-2.
+   * `''` en documentos (no llevan el dato) y en artículos guardados antes del cambio.
+   */
+  readonly countryOfOrigin: string
 }
 
 /** Datos del formulario, antes de asignarles `id`. */

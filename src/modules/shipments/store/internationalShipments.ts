@@ -31,6 +31,8 @@ export interface ShipmentArticle {
   readonly quantity: number
   readonly unitPriceUsd: number
   readonly unitWeightKg: number
+  /** PEI-294: «Hecho en», código ISO del país de fabricación (sin dato en documentos). */
+  readonly origin?: string
 }
 
 export interface ShipmentDetails {
@@ -77,26 +79,27 @@ export interface InternationalShipmentRow {
  * Sin fines comerciales: España (antes Uruguay, PM-19), 12 kg → $93.800,00 (D-12, D-30). Sin artículos desde D-38 (contenido en Zonos).
  */
 const GIFT_DETAILS: ShipmentDetails = {
-  service: 'Encomienda Internacional',
+  service: 'EMS Paquetería',
   sender: 'Sofía Gómez',
   // D-38: destino con Zonos y sin fines comerciales → el contenido se declara en Zonos,
   // no hay artículos cargados en Correo (Gestionar: «Artículos: Se declara en Zonos», sin tabla).
   articles: [],
-  measures: '50 × 40 × 30 cm',
+  // PM-34 (17/12/2026): 40 × 35 × 30 (suma 105). Peso volumétrico 7 kg < 12 kg: el precio no cambia.
+  measures: '40 × 35 × 30 cm',
   weightKg: 12,
   customsRepresentation: true,
 }
 
 /** Con fines comerciales: Estados Unidos, 3 artículos, USD 645,00, 12 kg → $93.800,00: los derechos de exportación son USD 0,00 por ahora (D-12, D-30). */
 const COMMERCIAL_DETAILS: ShipmentDetails = {
-  service: 'Encomienda Internacional',
+  service: 'EMS Paquetería',
   sender: 'Sofía Gómez',
   articles: [
-    { name: 'Cartera de cuero', code: '42.02', quantity: 3, unitPriceUsd: 120, unitWeightKg: 1 },
-    { name: 'Poncho de lana', code: '62.14', quantity: 3, unitPriceUsd: 80, unitWeightKg: 2 },
-    { name: 'Yerba mate (1 kg)', code: '09.03', quantity: 3, unitPriceUsd: 15, unitWeightKg: 1 },
+    { name: 'Cartera de cuero', code: '42.02', quantity: 3, unitPriceUsd: 120, unitWeightKg: 1, origin: 'AR' },
+    { name: 'Poncho de lana', code: '62.14', quantity: 3, unitPriceUsd: 80, unitWeightKg: 2, origin: 'AR' },
+    { name: 'Yerba mate (1 kg)', code: '09.03', quantity: 3, unitPriceUsd: 15, unitWeightKg: 1, origin: 'BR' },
   ],
-  measures: '50 × 40 × 30 cm',
+  measures: '40 × 35 × 30 cm',
   weightKg: 12,
   customsRepresentation: true,
 }
@@ -106,11 +109,12 @@ const COMMERCIAL_DETAILS: ShipmentDetails = {
  * España, 5 kg con embalaje → $41.203,27. Sin artículos desde D-38 (contenido en Zonos).
  */
 const FAMILY_AID_DETAILS: ShipmentDetails = {
-  service: 'Encomienda Internacional',
+  service: 'EMS Paquetería',
   sender: 'Sofía Gómez',
   // D-38: España va con Zonos; sin fines comerciales el contenido se declara en Zonos.
   articles: [],
-  measures: '40 × 30 × 30 cm',
+  // 16/12/2026: 40 × 30 × 20 para que el peso volumétrico de EMS (4 kg) no supere los 5 kg declarados.
+  measures: '40 × 30 × 20 cm',
   weightKg: 5,
   customsRepresentation: true,
 }
@@ -143,7 +147,7 @@ export const REQUOTE_INCREASE_ARS = 1400
 
 export const STATUS_LABELS: Record<InternationalShipmentStatus, string> = {
   PENDIENTE_ZONOS: 'Pendiente de declaración en Zonos',
-  PENDIENTE_FE: 'Pendiente de ingreso de FE',
+  PENDIENTE_FE: 'Pagado sin factura E',
   PREPAGADO_ZONOS: 'Prepagado en Zonos · falta pagar el envío',
   COTIZACION_VENCIDA: 'Cotización vencida',
   LISTO: 'Lista para llevar a sucursal hasta el',
@@ -178,7 +182,7 @@ const COMMERCIAL = { originBranch: ORIGIN, recipient: 'Juan Perez', destination:
 const NO_ZONOS_GIFT_DETAILS: ShipmentDetails = {
   service: 'EMS Paquetería',
   sender: 'Sofía Gómez',
-  articles: [{ name: 'Antiparras de natación', code: '', quantity: 2, unitPriceUsd: 350, unitWeightKg: 0.15 }],
+  articles: [{ name: 'Antiparras de natación', code: '', quantity: 2, unitPriceUsd: 350, unitWeightKg: 0.15, origin: 'CN' }],
   measures: '10 × 10 × 10 cm',
   weightKg: 1,
   customsRepresentation: true,
@@ -212,10 +216,14 @@ const FIGMA_ROWS: readonly InternationalShipmentRow[] = [
   { id: 'n2', date: '15/12/2026', ...NO_ZONOS_COMMERCIAL, zonosId: null, tracking: null, status: 'PENDIENTE_PAGO', paid: false },
   { id: 'n3', date: '15/12/2026', ...NO_ZONOS_COMMERCIAL, zonosId: null, tracking: 'EE967910768AR', status: 'VALIDANDO_FE', paid: true, invoiceE: '0002-00009997' },
   { id: 'n4', date: '15/12/2026', ...NO_ZONOS_GIFT, zonosId: null, tracking: null, status: 'GENERANDO_TT', paid: true },
+  // PM-30 (16/12/2026): ejemplos sin Zonos en «Pagado sin factura E» y «Lista para llevar a sucursal».
+  { id: 'n5', date: '15/12/2026', ...NO_ZONOS_COMMERCIAL, zonosId: null, tracking: 'EE967910771AR', status: 'PENDIENTE_FE', paid: true },
+  { id: 'n6', date: '15/12/2026', ...NO_ZONOS_GIFT, zonosId: null, tracking: 'EE967910785AR', status: 'LISTO', readyUntil: '14/01/2027', paid: true },
+  { id: 'n7', date: '15/12/2026', ...NO_ZONOS_COMMERCIAL, zonosId: null, tracking: 'EE967910799AR', status: 'LISTO', readyUntil: '14/01/2027', paid: true, invoiceE: '0002-00009998' },
 ]
 
 // v6 (15/12/2026): D-38, filas sin Zonos y estados nuevos; la clave nueva descarta lo guardado antes.
-const STORAGE_KEY = 'micorreo-maqueta:envios-internacionales:v10'
+const STORAGE_KEY = 'micorreo-maqueta:envios-internacionales:v13'
 const listeners = new Set<() => void>()
 
 function load(): readonly InternationalShipmentRow[] {
@@ -267,8 +275,12 @@ export function useInternationalShipments(): readonly InternationalShipmentRow[]
   )
 }
 
-/** D-07 / D-08: botón de la fila. */
-export function rowAction(status: InternationalShipmentStatus): 'GESTIONAR' | 'CREAR_ROTULO' {
+/**
+ * D-07 / D-08: botón de la fila. PM-27 (16/12/2026, opción C): mientras se valida la factura E o se
+ * genera el N° de seguimiento, el usuario no tiene nada que hacer: la fila ofrece «Ver detalle».
+ */
+export function rowAction(status: InternationalShipmentStatus): 'GESTIONAR' | 'CREAR_ROTULO' | 'VER_DETALLE' {
+  if (status === 'VALIDANDO_FE' || status === 'GENERANDO_TT') return 'VER_DETALLE'
   return status === 'LISTO' ? 'CREAR_ROTULO' : 'GESTIONAR'
 }
 

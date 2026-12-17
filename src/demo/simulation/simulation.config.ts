@@ -131,7 +131,7 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
         defaultValue: 'pais',
         routes: ['/internacional'],
         steps: ['DECLARACION', 'PAQUETE', 'ORIGEN', 'DESTINO'],
-        howToTest: 'Sin fines comerciales y con Zonos, el paso 1 no pide artículos: solo confirmar que el contenido se declara en Zonos. Sin Zonos, Gestionar no tiene paso Tributos.',
+        howToTest: 'Sin fines comerciales y con Zonos, el paso 1 no pide artículos: solo confirmar que el contenido se declara en Zonos. El envío que se crea guarda si va con Zonos: así sigue en Mis envíos y en Gestionar (sin Zonos, Gestionar no tiene paso Tributos). Las filas de ejemplo de Mis envíos ya traen casos con y sin Zonos.',
         ready: true,
       },
     ],
@@ -152,7 +152,7 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
         defaultValue: 'ok',
         routes: ['/internacional'],
         steps: ['DECLARACION'],
-        howToTest: 'Elegí un país y agregá un artículo en el paso 1 (Figma 11695:15714). Los avisos de Zonos aparecen solo con fines comerciales, debajo de los totales (PM-21, Figma 16881:46971: texto genérico de DEV, link «Ver documento PDF» y X para cerrar).',
+        howToTest: 'Con fines comerciales y destino con Zonos, agregá un artículo en el paso 1. El bloqueo y los avisos de Zonos aparecen solo en ese caso, debajo de los totales (PM-21, Figma 16881:46971: texto genérico de DEV, link «Ver documento PDF» y X para cerrar).',
         ready: true,
       },
     ],
@@ -257,9 +257,8 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
         label: 'Validación (WSFEXv1 · FEXGetCMP)',
         options: [
           { value: 'ok', label: 'Factura válida' },
-          { value: 'e1', label: 'Factura E inexistente' },
-          { value: 'e2', label: 'CUIT emisor distinto al de la cuenta' },
-          { value: 'e3', label: 'Monto distinto al declarado' },
+          // PM-28: DEV muestra un solo texto para cualquier rechazo de ARCA.
+          { value: 'e1', label: 'ARCA no valida la factura' },
         ],
         defaultValue: 'ok',
         routes: ['/internacional/envios/'],
@@ -286,6 +285,22 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
         steps: ['PAGO', 'FACTURA_E', 'EXITO'],
         howToTest:
           'Sin fines comerciales: «Siguiente» en el pago hecho. Con fines comerciales: «Finalizar» en Factura E. En el error, volvé a «Envío confirmado» y tocá «Reintentar».',
+        ready: true,
+      },
+      {
+        // PM-11 (16/12/2026): pantallas de espera de Gestionar (textos propuestos por UX).
+        id: 'esperas',
+        type: 'select',
+        label: 'Validación de la factura y N° de seguimiento',
+        options: [
+          { value: 'rapida', label: 'Responden enseguida' },
+          { value: 'lenta', label: 'Tardan más de lo normal' },
+        ],
+        defaultValue: 'rapida',
+        routes: ['/internacional/envios/'],
+        steps: ['PAGO', 'FACTURA_E', 'EXITO'],
+        howToTest:
+          'Al pagar se ve «Procesando tu pago». Al finalizar se ven «Validando tu factura E» (con fines comerciales) y «Obteniendo datos del envío». Con «Tardan más de lo normal», la espera ofrece «Ir a Mis envíos» y la fila queda en ese estado.',
         ready: true,
       },
     ],

@@ -516,3 +516,18 @@
 .autofillTrackOn .autofillThumb {
   transform: translateX(16px);
 }
+
+/* Detalle del BO por caso: grupos «Destino con Zonos» / «Destino sin Zonos» (17/12/2026). */
+.flowGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.flowGroupTitle {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}

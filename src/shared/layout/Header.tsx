@@ -14,7 +14,12 @@ import styles from './Header.module.css'
  * Layout: [hamburguesa][logo] ———— [Nuevo envío][usuario]
  * Padding derecho (>=992px) según estilos.css + pe-4 del bloque usuario.
  */
-export function Header() {
+export interface HeaderProps {
+  /** Abre el cajón del menú (hamburguesa). */
+  readonly onOpenMenu?: () => void
+}
+
+export function Header({ onOpenMenu }: HeaderProps) {
   const { user } = usePermissions()
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
   const userMenuRef = useRef<HTMLDivElement>(null)
@@ -42,10 +47,10 @@ export function Header() {
   return (
     <header className={styles.header}>
       <div className={styles.bar}>
-        {/* .btn-menu — estático */}
-        <span className={styles.btnMenu} aria-hidden="true">
+        {/* .btn-menu — abre el cajón del sidebar */}
+        <button type="button" className={styles.btnMenu} onClick={onOpenMenu} aria-label="Abrir menú">
           <img src={togglerIcon} alt="" className={styles.togglerIcon} />
-        </span>
+        </button>
 
         {/* #navbarTogglerDemo01 */}
         <div className={styles.main}>

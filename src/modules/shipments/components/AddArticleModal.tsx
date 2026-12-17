@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { enterText, useFormValidation } from '@/shared/forms/useFormValidation'
+import { chooseText, enterText, useFormValidation } from '@/shared/forms/useFormValidation'
 import {
   formatUsd,
   formatWeightKg,
@@ -12,9 +12,10 @@ import { Button } from '@/shared/ui/Button'
 import { Input } from '@/shared/ui/Input'
 import { Modal } from '@/shared/ui/Modal'
 import { ARTICLE_KIND_TEXT } from '../types/article.types'
-import type { ArticleKind, DeclaredArticleInput } from '../types/article.types'
+import type { ArticleKind, DeclaredArticle, DeclaredArticleInput } from '../types/article.types'
 import { VUCE_DEFAULT_UNIT, VUCE_LATENCY_MS, VUCE_MIN_QUERY, searchVuce } from '../data/vuceMock'
 import type { HsNode, VuceSuggestion } from '../data/vuceMock'
+import { CountryCombobox } from './CountryCombobox'
 import { HsLevelBrowser, InfoTooltip, ModalStepBar, VuceSuggestionList } from './add-article/AddArticleParts'
 import type { VuceSearchStatus } from './add-article/AddArticleParts'
 import { useSimulated } from '@/demo/simulation/SimulationContext'
@@ -34,6 +35,12 @@ export interface AddArticleModalProps {
   readonly commercial?: boolean
   /** Peso máximo del envío (Figma 07). */
   readonly maxWeightKg?: number
+  /**
+   * PM-16 (16/12/2026): artículo a editar. El modal se abre con los datos cargados,
+   * dice «Editar …» y el botón principal es «Guardar». Con fines comerciales abre en el
+   * paso 2 y conserva la posición arancelaria, salvo que el usuario elija otra en el paso 1.
+   */
+  readonly editing?: DeclaredArticle | null
 }
 
 const RESPONSIBILITY_NOTICE =
@@ -43,8 +50,9 @@ const RESPONSIBILITY_NOTICE =
 const SIMPLE_LEAD: Record<ArticleKind, string | null> = {
   ARTICLE:
     'Describí cada artículo del paquete con detalle (por ejemplo, “remeras de algodón para hombre”). No uses descripciones generales como “ropa” o “regalos”.',
-  // Sin evidencia en DEV para documentos: no se inventa un texto (OPEN-DOC-01).
-  DOCUMENT: null,
+  // PM-14 (16/12/2026): texto propuesto por UX y aprobado por el usuario.
+  DOCUMENT:
+    'Describí cada documento con detalle (por ejemplo, “contrato de compraventa”). No uses descripciones generales como “papeles”.',
 }
 
 /** D-41: posición arancelaria final, 11 dígitos y una letra (0000.00.00.000A). */
@@ -80,9 +88,14 @@ export function AddArticleModal({
   kind = 'ARTICLE',
   commercial = false,
   maxWeightKg = 20,
+  editing = null,
 }: AddArticleModalProps) {
   const text = ARTICLE_KIND_TEXT[kind]
   const simple = !commercial
+  const modalTitle = editing !== null ? text.modalTitle.replace('Agregar', 'Editar') : text.modalTitle
+  const submitLabel = editing !== null ? 'Guardar' : 'Agregar'
+  /** PM-16: posición arancelaria del artículo que se edita, mientras no se elija otra. */
+  const [keptCode, setKeptCode] = useState<string | null>(null)
   const [step, setStep] = useState<1 | 2>(1)
   /** Descripción del formulario simple (sin fines comerciales). */
   const [description, setDescription] = useState('')
@@ -108,6 +121,10 @@ export function AddArticleModal({
   const [quantity, setQuantity] = useState('')
   const [unitPrice, setUnitPrice] = useState('')
   const [unitWeight, setUnitWeight] = useState('')
+  /** PEI-294: «Hecho en», código ISO del país de fabricación. Empieza vacío. */
+  const [countryOfOrigin, setCountryOfOrigin] = useState('')
+  /** PEI-294: los documentos no llevan «Hecho en» (recomendación UX, a confirmar). */
+  const asksOrigin = kind === 'ARTICLE'
   /** Lo completa `articleForm` más abajo: al cerrar el modal se limpia la validación. */
   const resetValidation = useRef<() => void>(() => undefined)
 
@@ -127,12 +144,30 @@ export function AddArticleModal({
     setQuantity('')
     setUnitPrice('')
     setUnitWeight('')
+    setCountryOfOrigin('')
+    setKeptCode(null)
     resetValidation.current()
   }
 
   useEffect(() => {
     if (!isOpen) reset()
   }, [isOpen])
+
+  // PM-16: al editar, el modal se abre con los datos del artículo.
+  useEffect(() => {
+    if (!isOpen || editing === null) return
+    setDescription(editing.description)
+    setQuery(editing.description)
+    setTypedDescription(editing.description)
+    setQuantity(String(editing.quantity))
+    setUnitPrice(String(editing.unitPriceUsd))
+    setUnitWeight(String(editing.unitWeightKg))
+    setCountryOfOrigin(editing.countryOfOrigin)
+    if (commercial && editing.harmonizedCode !== '') {
+      setKeptCode(editing.harmonizedCode)
+      setStep(2)
+    }
+  }, [isOpen, editing, commercial])
 
   useEffect(
     () => () => {
@@ -174,6 +209,7 @@ export function AddArticleModal({
   }
 
   const handleManual = () => {
+    setKeptCode(null)
     setManual(true)
     setSuggestionsOpen(false)
     setChosen(null)
@@ -189,6 +225,7 @@ export function AddArticleModal({
   }
 
   const handleSelectSuggestion = (suggestion: VuceSuggestion) => {
+    setKeptCode(null)
     setChosen(suggestion)
     setQuery(suggestion.root.label.replace(/[«».]/g, '').trim())
     setSuggestionsOpen(false)
@@ -206,15 +243,24 @@ export function AddArticleModal({
   const qty = toNumber(quantity)
   const price = toNumber(unitPrice)
   const weight = toNumber(unitWeight)
-  const canAdd = qty !== null && Number.isInteger(qty) && price !== null && weight !== null
+  const originOk = !asksOrigin || countryOfOrigin !== ''
+  const canAdd = qty !== null && Number.isInteger(qty) && price !== null && weight !== null && originOk
   // Regla FV v0.2: formulario corto (Figma: «Agregar» deshabilitado hasta completar, FV-06);
   // al salir de un campo vacío se muestra su texto de soporte.
   const articleForm = useFormValidation({
     description:
       simple && description.trim() === '' ? enterText(`la ${text.descriptionLabel.toLowerCase()}`) : null,
     quantity: qty === null || !Number.isInteger(qty) ? enterText('la cantidad') : null,
-    unitPrice: price === null ? enterText('el precio unitario') : null,
+    // PM-15 (16/12/2026): también para documentos, el valor declarado tiene que ser mayor a 0.
+    unitPrice:
+      unitPrice.trim() === ''
+        ? enterText('el precio unitario')
+        : price === null
+          ? 'Ingresá un valor mayor a 0.'
+          : null,
     unitWeight: weight === null ? enterText('el peso unitario') : null,
+    // PEI-294: select obligatorio → «Tenés que elegir [dato].»
+    countryOfOrigin: originOk ? null : chooseText('el país de fabricación'),
   })
   const manualValid = HS_CODE_PATTERN.test(manualCode)
   // FV: «Ingresá …» si queda vacío; formato inválido con el ejemplo (texto a confirmar, D-41).
@@ -242,6 +288,7 @@ export function AddArticleModal({
       quantity: qty,
       unitPriceUsd: price,
       unitWeightKg: weight,
+      countryOfOrigin: asksOrigin ? countryOfOrigin : '',
     })
     handleClose()
   }
@@ -260,7 +307,7 @@ export function AddArticleModal({
               Cancelar
             </Button>
             <Button variant="primary" fullWidth disabled={!canAddSimple} onClick={handleAddSimple}>
-              Agregar
+              {submitLabel}
             </Button>
           </div>
         }
@@ -268,7 +315,7 @@ export function AddArticleModal({
         <div className={styles.body}>
           <div className={styles.intro}>
             <h2 id="add-article-title" className={styles.title}>
-              {text.modalTitle}
+              {modalTitle}
             </h2>
             {lead !== null && <p className={styles.lead}>{lead}</p>}
           </div>
@@ -311,6 +358,15 @@ export function AddArticleModal({
               {...articleForm.field('unitWeight')}
               onChange={(event) => setUnitWeight(limitWeightDecimals(event.currentTarget.value))}
             />
+            {asksOrigin && (
+              <CountryCombobox
+                id="article-country-of-origin"
+                label="Hecho en"
+                value={countryOfOrigin}
+                onChange={setCountryOfOrigin}
+                {...articleForm.field('countryOfOrigin')}
+              />
+            )}
           </div>
 
           <p className={styles.simpleTotal}>
@@ -322,7 +378,8 @@ export function AddArticleModal({
     )
   }
 
-  const canGoNext = manual ? manualValid : selectedLeaf !== null
+  const usingKept = keptCode !== null && !manual && selectedLeaf === null
+  const canGoNext = manual ? manualValid : selectedLeaf !== null || usingKept
 
   const handleAdd = () => {
     if (!canAdd) return
@@ -334,6 +391,19 @@ export function AddArticleModal({
         quantity: qty,
         unitPriceUsd: price,
         unitWeightKg: weight,
+        countryOfOrigin: asksOrigin ? countryOfOrigin : '',
+      })
+      handleClose()
+      return
+    }
+    if (usingKept && keptCode !== null) {
+      onSubmit({
+        description: typedDescription.trim() !== '' ? typedDescription.trim() : keptCode,
+        harmonizedCode: keptCode,
+        quantity: qty,
+        unitPriceUsd: price,
+        unitWeightKg: weight,
+        countryOfOrigin: asksOrigin ? countryOfOrigin : '',
       })
       handleClose()
       return
@@ -345,6 +415,7 @@ export function AddArticleModal({
       quantity: qty,
       unitPriceUsd: price,
       unitWeightKg: weight,
+      countryOfOrigin: asksOrigin ? countryOfOrigin : '',
     })
     handleClose()
   }
@@ -365,7 +436,7 @@ export function AddArticleModal({
           Atrás
         </Button>
         <Button variant="primary" fullWidth disabled={!canAdd} onClick={handleAdd}>
-          Agregar
+          {submitLabel}
         </Button>
       </div>
     )
@@ -379,7 +450,7 @@ export function AddArticleModal({
 
             <div className={styles.intro}>
               <h2 id="add-article-title" className={styles.title}>
-                {text.modalTitle}
+                {modalTitle}
                 <InfoTooltip label="Aviso de responsabilidad" text={RESPONSIBILITY_NOTICE} />
               </h2>
               <p className={styles.lead}>
@@ -434,6 +505,10 @@ export function AddArticleModal({
                   Volver a buscar en VUCE
                 </Button>
               </div>
+            ) : currentNode === undefined && usingKept ? (
+              <p className={styles.empty}>
+                Posición arancelaria actual: <strong>{keptCode}</strong>. Para cambiarla, buscá el artículo y elegí otra.
+              </p>
             ) : currentNode === undefined ? (
               <p className={styles.empty}>Todavía no hay resultados</p>
             ) : (
@@ -463,7 +538,12 @@ export function AddArticleModal({
             <div>
               <p className={styles.codeLabel}>Código de posición arancelaria</p>
               <p id="add-article-title" className={styles.codeValue}>
-                {manual ? (
+                {usingKept ? (
+                  <>
+                    <strong>{keptCode}</strong>
+                    {typedDescription.trim() !== '' && ` - ${typedDescription.trim()}`}
+                  </>
+                ) : manual ? (
                   // PM-18: sin VUCE no hay descripción oficial de la posición; se muestra lo que escribió el usuario.
                   <>
                     <strong>{manualCode}</strong>
@@ -508,6 +588,15 @@ export function AddArticleModal({
                 {...articleForm.field('unitWeight')}
                 onChange={(event) => setUnitWeight(limitWeightDecimals(event.currentTarget.value))}
               />
+              {asksOrigin && (
+                <CountryCombobox
+                  id="article-country-of-origin"
+                  label="Hecho en"
+                  value={countryOfOrigin}
+                  onChange={setCountryOfOrigin}
+                  {...articleForm.field('countryOfOrigin')}
+                />
+              )}
             </div>
 
             <dl className={styles.totals}>

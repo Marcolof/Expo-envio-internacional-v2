@@ -1,5 +1,10 @@
 import { useMemo } from 'react'
-import { shipmentDetails, useInternationalShipments } from '@/modules/shipments/store/internationalShipments'
+import {
+  contentDeclaredInZonos,
+  rowUsesZonos,
+  shipmentDetails,
+  useInternationalShipments,
+} from '@/modules/shipments/store/internationalShipments'
 import type { InternationalShipmentRow } from '@/modules/shipments/store/internationalShipments'
 import {
   computeShipmentCost,
@@ -19,12 +24,15 @@ import {
  * `mapa-datos-micorreo-bo.md` y `caso-de-ejemplo.md` §7, en el proyecto de Figma.
  */
 
-export type BoStatus = 'PAGADO' | 'PENDIENTE_FE' | 'CADUCADO'
+export type BoStatus = 'PAGADO' | 'PENDIENTE_FE' | 'VALIDANDO_FE' | 'GENERANDO_TT' | 'CADUCADO'
 export type BoTone = 'success' | 'warning' | 'danger'
 
 export const BO_STATUS: Record<BoStatus, { readonly label: string; readonly tone: BoTone }> = {
   PAGADO: { label: 'Pagado', tone: 'success' },
   PENDIENTE_FE: { label: 'Pendiente de factura E', tone: 'warning' },
+  // 17/12/2026: estados nuevos de Mis envíos (ambiente QA, 15/12).
+  VALIDANDO_FE: { label: 'Validando factura E (ARCA)', tone: 'warning' },
+  GENERANDO_TT: { label: 'Obteniendo datos del envío', tone: 'warning' },
   CADUCADO: { label: 'Caducado', tone: 'danger' },
 }
 
@@ -35,6 +43,8 @@ export interface BoShipmentItem {
   readonly unit: string
   readonly unitWeightKg: number
   readonly unitValueUsd: number
+  /** País de fabricación (ISO 3166-1); '' si el envío se guardó sin el dato. */
+  readonly origin: string
 }
 
 interface Destination {
@@ -82,9 +92,17 @@ export interface BoShipment {
   readonly parcel: { readonly measures: string; readonly weightKg: number; readonly chargeableKg: number }
   readonly destination: Destination
   readonly recipient: Recipient
-  readonly zonos: { readonly id: string; readonly expired: boolean }
+  /**
+   * 17/12/2026: el destino trabaja con Zonos. Sin Zonos no hay ID de declaración ni prepago de
+   * derechos e impuestos del destino, y Correo declara el contenido.
+   */
+  readonly usesZonos: boolean
+  /** Con Zonos y sin fines comerciales: el contenido se declara en Zonos y no hay artículos en Mi Correo. */
+  readonly contentInZonos: boolean
+  /** null = el destino no trabaja con Zonos. */
+  readonly zonos: { readonly id: string; readonly expired: boolean } | null
   /** null = no requiere (sin fines comerciales). */
-  readonly invoiceE: { readonly number: string | null; readonly amountUsd: number } | null
+  readonly invoiceE: { readonly number: string | null; readonly amountUsd: number; readonly validating: boolean } | null
   /** Fecha de la factura SAP (`dd/mm/aaaa`): la del registro del envío. */
   readonly sapInvoiceDate: string
   /**
@@ -170,6 +188,40 @@ const DESTINATIONS: Record<string, { readonly destination: Destination; readonly
       taxId: 'EIN 12-3456789',
     },
   },
+  Brasil: {
+    destination: {
+      country: 'Brasil',
+      region: 'Países limítrofes',
+      state: 'Río de Janeiro',
+      city: 'Río de Janeiro',
+      zip: '22021-001',
+      address: 'Av. Atlântica 1702',
+    },
+    recipient: {
+      name: 'Juan Perez',
+      company: 'Rio Importações Ltda.',
+      phone: '+55 21 91234-5678',
+      email: 'compras@ejemplo.com',
+      taxId: 'CNPJ 12.345.678/0001-90',
+    },
+  },
+  Andorra: {
+    destination: {
+      country: 'Andorra',
+      region: 'Países de Europa',
+      state: '-',
+      city: 'Andorra la Vella',
+      zip: 'AD500',
+      address: 'Av. Meritxell 45',
+    },
+    recipient: {
+      name: 'Juan Perez',
+      company: '-',
+      phone: '+376 812 345',
+      email: 'destinatario@ejemplo.com',
+      taxId: '-',
+    },
+  },
   España: {
     destination: {
       country: 'España',
@@ -208,7 +260,9 @@ function toIso(date: string, id: string): string {
 
 function boStatus(row: InternationalShipmentRow): BoStatus {
   if (row.status === 'CADUCADO') return 'CADUCADO'
-  if (row.status === 'PENDIENTE_FE' || row.status === 'VALIDANDO_FE') return 'PENDIENTE_FE'
+  if (row.status === 'PENDIENTE_FE') return 'PENDIENTE_FE'
+  if (row.status === 'VALIDANDO_FE') return 'VALIDANDO_FE'
+  if (row.status === 'GENERANDO_TT') return 'GENERANDO_TT'
   return 'PAGADO'
 }
 
@@ -262,12 +316,17 @@ export function toBoShipment(row: InternationalShipmentRow): BoShipment {
       unit: 'Unidad',
       unitWeightKg: a.unitWeightKg,
       unitValueUsd: a.unitPriceUsd,
+      origin: a.origin ?? '',
     })),
     parcel: { measures: details.measures, weightKg: details.weightKg, chargeableKg },
     destination: known?.destination ?? { country, region: '-', state: '-', city, zip: '-', address: '-' },
     recipient: known?.recipient ?? { name: row.recipient, company: '-', phone: '-', email: '-', taxId: '-' },
-    zonos: { id: row.zonosId ?? '-', expired: row.status === 'CADUCADO' },
-    invoiceE: row.commercial ? { number: row.invoiceE ?? null, amountUsd: declaredUsd } : null,
+    usesZonos: rowUsesZonos(row),
+    contentInZonos: contentDeclaredInZonos(row),
+    zonos: rowUsesZonos(row) ? { id: row.zonosId ?? '-', expired: row.status === 'CADUCADO' } : null,
+    invoiceE: row.commercial
+      ? { number: row.invoiceE ?? null, amountUsd: declaredUsd, validating: row.status === 'VALIDANDO_FE' }
+      : null,
     sapInvoiceDate: row.date,
     costs: boCosts(cost.postalPrice, cost.representationCost, row.commercial),
   }
@@ -295,13 +354,31 @@ export const BO_DEMO_RANGE = { from: '2026-11-01', to: '2026-11-30' } as const
 /** Envío que abre el paso «Detalle» del panel (con fines comerciales, factura E validada). */
 export const BO_SAMPLE_ID = 'f9'
 
-/** Atajos del panel: un detalle por caso de ejemplo. */
-export const BO_SAMPLE_CASES = [
-  { id: 'f8', label: 'Regalo' },
-  { id: 'f12', label: 'Ayuda familiar' },
-  { id: 'f9', label: 'Comercial · factura E' },
-  { id: 'f7', label: 'Comercial · sin factura E' },
-  { id: 'f10', label: 'Caducado' },
+/**
+ * Atajos del panel: un detalle por caso de ejemplo, agrupados por destino con o sin Zonos
+ * (17/12/2026). Son los mismos envíos pagados de Mis envíos.
+ */
+export const BO_SAMPLE_GROUPS = [
+  {
+    title: 'Destino con Zonos',
+    cases: [
+      { id: 'f8', label: 'Regalo · contenido en Zonos' },
+      { id: 'f12', label: 'Ayuda familiar · contenido en Zonos' },
+      { id: 'f9', label: 'Comercial · factura E' },
+      { id: 'f7', label: 'Comercial · sin factura E' },
+      { id: 'f10', label: 'Caducado' },
+    ],
+  },
+  {
+    title: 'Destino sin Zonos',
+    cases: [
+      { id: 'n6', label: 'Regalo · artículos en Mi Correo' },
+      { id: 'n7', label: 'Comercial · factura E' },
+      { id: 'n3', label: 'Comercial · validando factura E' },
+      { id: 'n5', label: 'Comercial · sin factura E' },
+      { id: 'n4', label: 'Obteniendo datos del envío' },
+    ],
+  },
 ] as const
 
 const digits = (value: string) => value.replace(/\D/g, '')

@@ -692,3 +692,35 @@
   color: var(--text-disabled, #a3a3a3);
   cursor: not-allowed;
 }
+
+/* PM-11: pantalla de espera de Gestionar (loader centrado, título y texto). */
+.wait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  min-height: 360px;
+  text-align: center;
+}
+
+.spinner {
+  width: 48px;
+  height: 48px;
+  border: 4px solid var(--border-subtle);
+  border-top-color: var(--color-brand-contrast);
+  border-radius: 50%;
+  animation: waitSpin 0.9s linear infinite;
+}
+
+@keyframes waitSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.headTracking {
+  margin: -16px 0 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}

@@ -8,7 +8,7 @@ import { useActiveUser } from '@/core/session/activeUser'
 import { FlowDiagramOverlay } from '@/devtools/flow-diagram/FlowDiagramOverlay'
 import { cn } from '@/shared/lib/cn'
 import { createDemoShipment } from '@/modules/shipments/store/internationalShipments'
-import { BO_DEMO_CUIT, BO_DEMO_RANGE, BO_SAMPLE_CASES, BO_SAMPLE_ID } from '@/modules/backoffice/data/boShipments'
+import { BO_DEMO_CUIT, BO_DEMO_RANGE, BO_SAMPLE_GROUPS, BO_SAMPLE_ID } from '@/modules/backoffice/data/boShipments'
 import {
   ALTA_STEPS,
   DEMO_COMMERCIAL_PARAM,
@@ -349,27 +349,33 @@ function BackofficeFlow() {
         <div className={styles.flowHeader}>
           <h3 className={styles.flowTitle}>Detalle por caso</h3>
         </div>
-        <ol className={styles.flowSteps}>
-          {BO_SAMPLE_CASES.map((item) => {
-            const active = pathname === `/backoffice/envios/${item.id}`
-            return (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  className={cn(styles.flowStep, active && styles.flowStepCurrent)}
-                  aria-current={active ? 'page' : undefined}
-                  title={`Abrir el detalle: ${item.label}`}
-                  onClick={() => navigate(`/backoffice/envios/${item.id}`)}
-                >
-                  <span className={styles.flowDot}>{item.id.replace('f', '')}</span>
-                  <span className={styles.flowLabel}>{item.label}</span>
-                </button>
-              </li>
-            )
-          })}
-        </ol>
+        {BO_SAMPLE_GROUPS.map((group, g) => (
+          <div key={group.title} className={styles.flowGroup}>
+            <h4 className={styles.flowGroupTitle}>{group.title}</h4>
+            <ol className={styles.flowSteps}>
+              {group.cases.map((item, i) => {
+                const active = pathname === `/backoffice/envios/${item.id}`
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      className={cn(styles.flowStep, active && styles.flowStepCurrent)}
+                      aria-current={active ? 'page' : undefined}
+                      title={`Abrir el detalle: ${group.title.toLowerCase()} · ${item.label}`}
+                      onClick={() => navigate(`/backoffice/envios/${item.id}`)}
+                    >
+                      <span className={styles.flowDot}>{g === 0 ? i + 1 : String.fromCharCode(65 + i)}</span>
+                      <span className={styles.flowLabel}>{item.label}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
+          </div>
+        ))}
         <p className={styles.hint}>
-          Son los mismos envíos de Mi Correo › Mis envíos (mismo ID de Zonos, factura E y costos).
+          Son los mismos envíos de Mi Correo › Mis envíos (mismo ID de Zonos, factura E y costos). Sin Zonos,
+          Correo declara el contenido; con Zonos y sin fines comerciales, el contenido se declara en Zonos.
         </p>
       </section>
 

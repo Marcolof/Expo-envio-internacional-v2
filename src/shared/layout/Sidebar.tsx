@@ -26,8 +26,9 @@ function Chevron({ isOpen }: { readonly isOpen: boolean }) {
 }
 
 /**
- * Sidebar — réplica del riel y del offcanvas del HTML de referencia.
- * Ningún ítem navega: es chrome de maqueta.
+ * Sidebar — riel de íconos y cajón de la hamburguesa.
+ * Solo navegan el ícono de Mis envíos y los subítems con `to` (Envíos pagados y
+ * pendientes → Mis envíos internacional); el resto es chrome de maqueta.
  */
 export function Sidebar({ isDrawerOpen, onCloseDrawer }: SidebarProps) {
   const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set())
@@ -116,8 +117,18 @@ export function Sidebar({ isDrawerOpen, onCloseDrawer }: SidebarProps) {
                       {hasChildren && isOpen && (
                         <ul className={styles.subList}>
                           {item.children?.map((child) => (
-                            <li key={child}>
-                              <span className={styles.subLink}>{child}</span>
+                            <li key={child.label}>
+                              {child.to !== undefined ? (
+                                <Link
+                                  to={child.to}
+                                  className={cn(styles.subLink, styles.subLinkActive)}
+                                  onClick={onCloseDrawer}
+                                >
+                                  {child.label}
+                                </Link>
+                              ) : (
+                                <span className={styles.subLink}>{child.label}</span>
+                              )}
                             </li>
                           ))}
                         </ul>

@@ -8,18 +8,20 @@ import type { InternationalService } from '../types/shipment.types'
  * |--------------------------|-----------------------------------------|-----------|---------------------------------------------------|
  * | Pequeño Paquete          | Regalo, Ayuda familiar (sin fines)      | 2 kg      | L + A + E ≤ 90 cm, ningún lado > 60, mín. 14 × 9  |
  * | Encomienda Internacional | Regalo, Ayuda familiar, Venta mercadería | 20 kg     | lado más largo ≤ 105; lado + contorno ≤ 200       |
- * | EMS Paquetería           | Regalo, Ayuda familiar, Venta mercadería | 20 kg     | ídem                                              |
+ * | EMS Paquetería           | Regalo, Ayuda familiar, Venta mercadería | 20 kg     | ídem (PM-34: L + A + E ≤ 105, ningún lado > 90)   |
  * | EMS Documentación        | Solo Documento                          | 2 kg      | sobre 30 × 40 × 5; cajas 105 / 200                |
  *
- * «Documento» queda excluido de Pequeño Paquete, Encomienda y EMS Paquetería. Sin «Muestra
+ * PM-09 (16/12/2026): por ahora solo Pequeño Paquete y EMS Paquetería (como DEV). Documento va por
+ * EMS Paquetería; Encomienda y EMS Documentación no se ofrecen. Sin «Muestra
  * comercial» por ahora. El rollo (L + 2Ø) no se modela: el formulario no pide la forma.
  */
 
 export const SMALL_PACKET_MAX_KG = 2
 export const DOCUMENTS_MAX_KG = 2
 export const PACKAGE_MAX_WEIGHT_KG = 20
-export const MAX_LONGEST_SIDE_CM = 105
-export const MAX_LONGEST_PLUS_GIRTH_CM = 200
+/** PM-34 (17/12/2026): la suma de largo, ancho y alto no puede superar los 105 cm y ningún lado los 90 cm. Reemplaza a D-25 (105 / 200, límites de Encomienda). */
+export const MAX_SIDES_SUM_CM = 105
+export const MAX_SIDE_CM = 90
 const SMALL_PACKET_MAX_SIDES_SUM_CM = 90
 const SMALL_PACKET_MAX_SIDE_CM = 60
 const SMALL_PACKET_MIN_LONG_CM = 14
@@ -42,15 +44,9 @@ export interface ServiceAvailability {
   readonly disabledReason: string | null
 }
 
-/** Lado más largo + contorno (2 × la suma de los otros dos lados). */
-export function longestPlusGirth([a, b, c]: readonly [number, number, number]): number {
-  const [longest, mid, short] = [a, b, c].sort((x, y) => y - x) as [number, number, number]
-  return longest + 2 * (mid + short)
-}
-
-/** El paquete entra en algún servicio (límites generales de Encomienda / EMS). */
+/** PM-34: medidas máximas para envíos internacionales (suma ≤ 105 cm, ningún lado > 90 cm). */
 export function exceedsInternationalMeasures(sides: readonly [number, number, number]): boolean {
-  return Math.max(...sides) > MAX_LONGEST_SIDE_CM || longestPlusGirth(sides) > MAX_LONGEST_PLUS_GIRTH_CM
+  return sides.reduce((sum, s) => sum + s, 0) > MAX_SIDES_SUM_CM || Math.max(...sides) > MAX_SIDE_CM
 }
 
 function smallPacketMeasuresOk(sides: readonly [number, number, number]): boolean {
@@ -65,10 +61,12 @@ function smallPacketMeasuresOk(sides: readonly [number, number, number]): boolea
 
 export function serviceAvailability(service: InternationalService, data: PackageData): ServiceAvailability {
   const isDocument = data.category === DOCUMENT_CATEGORY
+  // PM-09 (16/12/2026): quedan Pequeño Paquete y EMS Paquetería. Documento sale por EMS Paquetería
+  // (sin EMS Documentación); Pequeño Paquete sigue siendo solo Regalo y Ayuda familiar, sin fines comerciales.
   const hidden =
-    (service === 'EMS_DOCUMENTACION' && !isDocument) ||
-    (service !== 'EMS_DOCUMENTACION' && isDocument) ||
-    (service === 'PEQUENO_PAQUETE' && data.commercial)
+    service === 'EMS_DOCUMENTACION' ||
+    service === 'ENCOMIENDA_INTERNACIONAL' ||
+    (service === 'PEQUENO_PAQUETE' && (isDocument || data.commercial))
   if (hidden) return { hidden: true, disabledReason: null }
 
   const w = data.weightKg
@@ -81,9 +79,6 @@ export function serviceAvailability(service: InternationalService, data: Package
           'No disponible por las medidas: la suma de los lados hasta 90 cm, ningún lado mayor a 60 cm y como mínimo 14 × 9 cm.',
       }
     }
-  }
-  if (service === 'EMS_DOCUMENTACION' && w !== null && w > DOCUMENTS_MAX_KG) {
-    return { hidden: false, disabledReason: 'No disponible: admite hasta 2 kg.' }
   }
   return { hidden: false, disabledReason: null }
 }

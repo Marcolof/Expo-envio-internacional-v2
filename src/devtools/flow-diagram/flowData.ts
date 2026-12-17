@@ -58,10 +58,9 @@ export const FLOW_NODES: readonly FlowNode[] = [
 
   { id: 'q-medidas-peso', kind: 'decision', column: 'center', row: 9, label: '¿Medidas y peso dentro de los límites?', ref: '§6.2–§6.4' },
 
-  { id: 'q-peso-2kg', kind: 'decision', column: 'center', row: 10, label: '¿Peso declarado hasta 2 kg?', ref: '§7.2' },
 
-  { id: 'origen-propia', kind: 'step', column: 'left', row: 11, label: 'Origen · sucursal propia habilitada', ref: '§7.2' },
-  { id: 'origen-aduanera', kind: 'step', column: 'right', row: 11, label: 'Origen · sólo sucursal con asiento aduanero', ref: '§7.2' },
+  // D-42 (16/12/2026): siempre sucursales con asiento aduanero, pese lo que pese el envío.
+  { id: 'origen-aduanera', kind: 'step', column: 'center', row: 10, label: 'Origen · sólo sucursal con asiento aduanero', ref: 'D-42' },
 
   { id: 'q-comercial-2', kind: 'decision', column: 'center', row: 12, label: '¿El envío es comercial?', ref: '§10.1' },
 
@@ -95,11 +94,8 @@ export const FLOW_EDGES: readonly FlowEdge[] = [
 
   { from: 'paquete', to: 'q-medidas-peso' },
   { from: 'q-medidas-peso', to: 'paquete', label: 'No', dashed: true },
-  { from: 'q-medidas-peso', to: 'q-peso-2kg', label: 'Sí' },
+  { from: 'q-medidas-peso', to: 'origen-aduanera', label: 'Sí' },
 
-  { from: 'q-peso-2kg', to: 'origen-propia', label: 'Sí' },
-  { from: 'q-peso-2kg', to: 'origen-aduanera', label: 'No' },
-  { from: 'origen-propia', to: 'q-comercial-2' },
   { from: 'origen-aduanera', to: 'q-comercial-2' },
 
   { from: 'q-comercial-2', to: 'destino-comercial', label: 'Sí' },

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { formatUsd, formatWeightKg } from '@/shared/lib/formatCurrency'
 import { cn } from '@/shared/lib/cn'
+import { countryName } from '@/shared/lib/worldCountries'
+import { CountryFlag } from './CountryFlag'
 import { ARTICLE_KIND_TEXT, articleTotalPriceUsd, articleTotalWeightKg } from '../types/article.types'
 import type { ArticleKind, DeclaredArticle } from '../types/article.types'
 import styles from './ArticleAccordionItem.module.css'
@@ -105,6 +107,20 @@ export function ArticleAccordionItem({
               <div className={styles.row}>
                 <span className={styles.rowLabel}>Posición arancelaria</span>
                 <span className={styles.rowValue}>{article.harmonizedCode}</span>
+              </div>
+            )}
+            {/* PEI-294: país de fabricación. Los documentos no lo llevan. */}
+            {kind === 'ARTICLE' && (
+              <div className={styles.row}>
+                <span className={styles.rowLabel}>Hecho en</span>
+                {article.countryOfOrigin === '' ? (
+                  <span className={cn(styles.rowValue, styles.rowMissing)}>Falta indicar</span>
+                ) : (
+                  <span className={cn(styles.rowValue, styles.rowCountry)}>
+                    <CountryFlag code={article.countryOfOrigin} className={styles.flag} />
+                    {countryName(article.countryOfOrigin)}
+                  </span>
+                )}
               </div>
             )}
             {/* Figma 11695:15088. El modal todavía no pide la unidad: se muestra «Unidad». */}

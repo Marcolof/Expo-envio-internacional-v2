@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { cn } from '@/shared/lib/cn'
+import { countryName } from '@/shared/lib/worldCountries'
 import { PageContainer } from '@/shared/layout/PageContainer'
 import { Alert } from '@/shared/ui/Alert'
 import { Button } from '@/shared/ui/Button'
@@ -61,6 +62,23 @@ type StepKey = 'TRIBUTOS' | 'PAGO' | 'FACTURA'
 const STEP_TITLES: Record<StepKey, string> = { TRIBUTOS: 'Tributos', PAGO: 'Pago', FACTURA: 'Factura E' }
 
 type View = 'TRIBUTOS' | 'PAGO' | 'PAGADO' | 'FACTURA' | 'EXITO' | 'ERROR'
+
+/** PM-11 (16/12/2026): esperas de Gestionar. Textos propuestos por UX y aprobados por el usuario. */
+type WaitKind = 'pago' | 'factura' | 'datos'
+const WAIT_TEXTS: Record<WaitKind, { title: string; text: string; slow: string }> = {
+  pago: { title: 'Procesando tu pago', text: 'No cierres esta ventana.', slow: '' },
+  factura: {
+    title: 'Validando tu factura E con ARCA',
+    text: 'Puede tardar unos segundos.',
+    slow: 'Estamos validando tu factura E. Te avisamos en Mis envíos cuando esté lista.',
+  },
+  datos: {
+    title: 'Obteniendo datos del envío',
+    text: 'Estamos generando el número de seguimiento.',
+    slow: 'Estamos generando el número de seguimiento. Lo vas a ver en Mis envíos cuando esté listo.',
+  },
+}
+const WAIT_MS = 1600
 type ZonosError = 'invalid' | 'expired' | null
 /** Variante del aviso verde del paso Pago ya pagado. */
 type PaidBanner = 'ok' | 'id-expired' | 'kept'
@@ -81,11 +99,12 @@ interface InvoiceError {
 const INVOICE_FORMAT = /^\d{4,5}-\d{8}$/
 
 /**
- * Errores de la factura E (Figma 16237:37281, 16237:37551, 16237:37819; regla FV-12:
- * Error Box al final del formulario). Códigos del HTML de la PM v2: e1 ARCA-FEX-001
- * (inexistente), e2 ARCA-FEX-002 (CUIT distinto), e3 monto distinto.
+ * Errores de la factura E (regla FV-12: Error Box al final del formulario).
+ * PM-28 (16/12/2026): se toma el texto genérico de DEV (reunión 15/12, captura 38:24) para
+ * cualquier rechazo de ARCA (factura inexistente, otro CUIT o monto distinto). El error de
+ * formato es una validación previa del prototipo y se mantiene.
  */
-function invoiceErrorFor(code: string, invoice: string, declared: string): InvoiceError | null {
+function invoiceErrorFor(code: string): InvoiceError | null {
   switch (code) {
     case 'format':
       return {
@@ -93,19 +112,11 @@ function invoiceErrorFor(code: string, invoice: string, declared: string): Invoi
         text: 'El formato no es válido. Ingresá el punto de venta y el número, por ejemplo: 0001-00012345.',
       }
     case 'e1':
-      return {
-        title: 'No pudimos validar la factura E',
-        text: `ARCA no encuentra la factura E ${invoice}. Revisá el número o emitila en ARCA.`,
-      }
     case 'e2':
-      return {
-        title: 'No pudimos validar la factura E',
-        text: `La factura E ${invoice} fue emitida por otro CUIT. Tiene que estar emitida por el CUIT de tu cuenta.`,
-      }
     case 'e3':
       return {
         title: 'No pudimos validar la factura E',
-        text: `El monto de la factura E ${invoice} no coincide con el valor declarado de los productos (${declared}).`,
+        text: 'ARCA no pudo validar la factura. Revisá el número o emitila en ARCA e intentá de nuevo.',
       }
     default:
       return null
@@ -255,15 +266,15 @@ export function ManageShipmentPage() {
  * scroll (Figma 16418:41340). Solo afecta la tabla, no el resumen ni el costo.
  */
 const LARGE_ARTICLE_LIST = [
-  { name: 'Mate de calabaza', code: '46.02', quantity: 4, unitPriceUsd: 18 },
-  { name: 'Bombilla de alpaca', code: '71.14', quantity: 4, unitPriceUsd: 12 },
-  { name: 'Dulce de leche (450 g)', code: '04.04', quantity: 6, unitPriceUsd: 6.5 },
-  { name: 'Alfajores (caja x 12)', code: '19.05', quantity: 5, unitPriceUsd: 9 },
-  { name: 'Vino Malbec (750 ml)', code: '22.04', quantity: 2, unitPriceUsd: 25 },
-  { name: 'Cinturón de cuero', code: '42.03', quantity: 2, unitPriceUsd: 35 },
-  { name: 'Manta de telar', code: '63.01', quantity: 1, unitPriceUsd: 60 },
-  { name: 'Libro de cocina', code: '49.01', quantity: 1, unitPriceUsd: 22 },
-  { name: 'Aceite de oliva (500 ml)', code: '15.09', quantity: 3, unitPriceUsd: 11 },
+  { name: 'Mate de calabaza', code: '46.02', quantity: 4, unitPriceUsd: 18, origin: 'AR' },
+  { name: 'Bombilla de alpaca', code: '71.14', quantity: 4, unitPriceUsd: 12, origin: 'AR' },
+  { name: 'Dulce de leche (450 g)', code: '04.04', quantity: 6, unitPriceUsd: 6.5, origin: 'AR' },
+  { name: 'Alfajores (caja x 12)', code: '19.05', quantity: 5, unitPriceUsd: 9, origin: 'AR' },
+  { name: 'Vino Malbec (750 ml)', code: '22.04', quantity: 2, unitPriceUsd: 25, origin: 'AR' },
+  { name: 'Cinturón de cuero', code: '42.03', quantity: 2, unitPriceUsd: 35, origin: 'AR' },
+  { name: 'Manta de telar', code: '63.01', quantity: 1, unitPriceUsd: 60, origin: 'AR' },
+  { name: 'Libro de cocina', code: '49.01', quantity: 1, unitPriceUsd: 22, origin: 'AR' },
+  { name: 'Aceite de oliva (500 ml)', code: '15.09', quantity: 3, unitPriceUsd: 11, origin: 'AR' },
 ] as const
 
 function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
@@ -274,6 +285,8 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   const largeArticleList = useSimulated<boolean>('zonosListadoGrande')
   const invoiceCheck = useSimulated<string>('facturaE')
   const finishCheck = useSimulated<string>('finalizar')
+  const waitSpeed = useSimulated<string>('esperas')
+  const [wait, setWait] = useState<{ kind: WaitKind; slow: boolean } | null>(null)
 
   const [searchParams] = useSearchParams()
   /** Salto desde el panel de la maqueta: los campos del paso vienen completos. */
@@ -357,7 +370,10 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
     code: a.code,
     qty: `${a.quantity} u.`,
     value: formatUsd(a.unitPriceUsd),
+    origin: 'origin' in a && a.origin !== undefined && a.origin !== '' ? countryName(a.origin) : '-',
   }))
+  /** PEI-294: «Hecho en» para copiar en Zonos (solo artículos; los documentos no lo llevan). */
+  const showZonosOrigin = zonosItems.some((item) => item.origin !== '-')
   /** D-40: los artículos sin fines comerciales no tienen posición arancelaria. */
   const showZonosCode = zonosItems.some((item) => item.code !== '')
 
@@ -395,8 +411,27 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
       setView('ERROR')
       return
     }
-    updateInternationalShipment(row.id, { status: 'LISTO', readyUntil: inThirtyDays() })
-    setView('EXITO')
+    // PM-11: con fines comerciales primero se valida la factura E y después se genera el N° de seguimiento.
+    const phases: WaitKind[] = row.commercial ? ['factura', 'datos'] : ['datos']
+    const run = (index: number) => {
+      const kind = phases[index]
+      if (kind === undefined) {
+        setWait(null)
+        updateInternationalShipment(row.id, { status: 'LISTO', readyUntil: inThirtyDays() })
+        setView('EXITO')
+        return
+      }
+      setWait({ kind, slow: false })
+      window.setTimeout(() => {
+        if (waitSpeed === 'lenta') {
+          updateInternationalShipment(row.id, { status: kind === 'factura' ? 'VALIDANDO_FE' : 'GENERANDO_TT' })
+          setWait({ kind, slow: true })
+          return
+        }
+        run(index + 1)
+      }, WAIT_MS)
+    }
+    run(0)
   }
 
   /* --- Tributos ----------------------------------------------------------- */
@@ -436,6 +471,15 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   /* --- Pago --------------------------------------------------------------- */
   const handlePaid = () => {
     setPayPhase(null)
+    // PM-11 / PM-13: «Procesando tu pago» mientras se confirma el pago.
+    setWait({ kind: 'pago', slow: false })
+    window.setTimeout(() => {
+      setWait(null)
+      confirmPaid()
+    }, WAIT_MS)
+  }
+
+  const confirmPaid = () => {
     const tracking = row.tracking ?? newTracking()
     // D-38: sin Zonos no hay declaración que asociar al N° de seguimiento.
     if (!usesZonos || zonosLink === 'ok') {
@@ -479,8 +523,8 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   const handleInvoiceFinish = () => {
     const number = invoice.trim()
     // FV-12: primero el formato; recién con un formato válido se consulta ARCA.
-    if (!INVOICE_FORMAT.test(number)) return setInvoiceError(invoiceErrorFor('format', number, DECLARED_USD))
-    if (invoiceCheck !== 'ok') return setInvoiceError(invoiceErrorFor(invoiceCheck, number, DECLARED_USD))
+    if (!INVOICE_FORMAT.test(number)) return setInvoiceError(invoiceErrorFor('format'))
+    if (invoiceCheck !== 'ok') return setInvoiceError(invoiceErrorFor(invoiceCheck))
     setInvoiceError(null)
     // D-35: con el ID de Zonos caducado no se puede confirmar el envío (Figma 16432:40098).
     if (paidBanner === 'id-expired') return setInvoiceIdExpired(true)
@@ -499,7 +543,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   if (view === 'ERROR') {
     return (
       <PageContainer width="full" className={styles.successPage}>
-        <h1 className={styles.title}>Gestionar</h1>
+        <h1 className={styles.title}>Gestionar envío</h1>
         <div className={styles.success} role="alert">
           <span className={cn(styles.successIcon, styles.errorIcon)} aria-hidden="true">
             <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
@@ -526,11 +570,31 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
     )
   }
 
+  /* --- Esperas (PM-11) ---------------------------------------------------- */
+  if (wait !== null) {
+    const t = WAIT_TEXTS[wait.kind]
+    return (
+      <PageContainer width="full" className={styles.successPage}>
+        <h1 className={styles.title}>Gestionar envío</h1>
+        <div className={styles.wait} role="status" aria-live="polite">
+          {!wait.slow && <span className={styles.spinner} aria-hidden="true" />}
+          <h2 className={styles.successTitle}>{t.title}</h2>
+          <p className={styles.successText}>{wait.slow ? t.slow : t.text}</p>
+          {wait.slow && (
+            <Button variant="primary" onClick={goToList}>
+              Ir a Mis envíos
+            </Button>
+          )}
+        </div>
+      </PageContainer>
+    )
+  }
+
   /* --- Éxito -------------------------------------------------------------- */
   if (view === 'EXITO') {
     return (
       <PageContainer width="full" className={styles.successPage}>
-        <h1 className={styles.title}>Gestionar</h1>
+        <h1 className={styles.title}>Gestionar envío</h1>
         <div className={styles.success}>
           <span className={styles.successIcon} aria-hidden="true">
             <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
@@ -581,7 +645,9 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
     <PageContainer width="full">
       <div className={styles.layout}>
         <div className={styles.head}>
-          <h1 className={styles.title}>Gestionar</h1>
+          {/* PM-13 (16/12/2026): encabezado con el título y el N° de seguimiento, si existe. */}
+          <h1 className={styles.title}>Gestionar envío</h1>
+          {row.tracking !== null && <p className={styles.headTracking}>N° de seguimiento: {row.tracking}</p>}
           <button type="button" className={styles.back} onClick={goToList}>
             <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <path d="M16 10H4M9 4.5L3.5 10 9 15.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
@@ -656,6 +722,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                         {showZonosCode && <th>Posición arancelaria</th>}
                         <th>Cantidad</th>
                         <th>Valor unitario</th>
+                        {showZonosOrigin && <th>Hecho en</th>}
                       </tr>
                     </thead>
                     <tbody>
@@ -667,6 +734,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                           <td>
                             <strong>{item.value}</strong>
                           </td>
+                          {showZonosOrigin && <td>{item.origin}</td>}
                         </tr>
                       ))}
                     </tbody>
@@ -766,7 +834,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                 {view === 'PAGO' ? 'Realizá tu pago' : 'Detalle del pago'}{' '}
                 {view === 'PAGADO' && <span className={styles.inlineMuted}>N° de seguimiento: {row.tracking}</span>}
               </p>
-              {view === 'PAGO' && <p className={styles.text}>Ítems cotizados: 1</p>}
+              {/* 17/12/2026: se quitó «Ítems cotizados: 1» (pedido del usuario). */}
 
               {/* Mobile: scroll horizontal (Figma responsive v1.9, «Scroll horizontal» de 720). */}
               <div className={styles.itemsScroll}>
@@ -841,9 +909,9 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                     <span>{money(cost.representationCost)}</span>
                   </p>
                   <p>
-                    {/* D-28: la tasa de gestión está exenta de IVA. */}
-                    <span>IVA (tasa de gestión)</span>
-                    <span>Exento</span>
+                    {/* PM-12 (16/12/2026): como DEV, «IVA: No aplica». */}
+                    <span>IVA</span>
+                    <span>No aplica</span>
                   </p>
                   <p className={styles.subtotal}>
                     <strong>Subtotal:</strong>

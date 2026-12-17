@@ -180,7 +180,7 @@
   overflow-x: auto;
 }
 
-/* 16 columnas: la tabla toma su ancho natural y scrollea en horizontal. */
+/* 15 columnas (D-45): la tabla toma su ancho natural y scrollea en horizontal. */
 .table {
   width: max-content;
   min-width: 100%;
@@ -188,7 +188,7 @@
   border-spacing: 0;
 }
 
-/* Montos alineados a la derecha (Figma `601:15902`). */
+/* Montos alineados a la derecha (Figma `2074:15938`). */
 .amount {
   text-align: right !important;
   white-space: nowrap;
@@ -203,7 +203,17 @@
   background-color: var(--surface-raised);
 }
 
-.table th.sticky {
+/* «Remitente» fijo a la izquierda, con divisor (Figma `2074:15938`, D-45). */
+.stickyLeft {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  border-right: var(--border-width-thin) solid #e5e7eb;
+  background-color: var(--surface-raised);
+}
+
+.table th.sticky,
+.table th.stickyLeft {
   background-color: var(--grey-050);
 }
 
@@ -213,8 +223,10 @@
 
 .table th {
   padding: var(--space-4);
+  height: 48px;
   background-color: var(--grey-050);
-  color: #7c7c7c;
+  /* DS: Text/Headers/color-text-secondary. */
+  color: var(--text-body-secondary);
   font-size: 10px;
   font-weight: var(--font-weight-semibold);
   letter-spacing: 0.02em;
@@ -224,26 +236,14 @@
 }
 
 .table td {
+  /* Sin línea entre filas y alto de 68 px, como la referencia (D-45). */
+  height: 68px;
   padding: var(--space-4);
-  border-top: var(--border-width-thin) solid #e5e7eb;
-  color: #7c7c7c;
+  color: var(--text-body-secondary);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   vertical-align: middle;
   white-space: nowrap;
-}
-
-.checkCell {
-  width: 40px;
-  padding-right: 0 !important;
-}
-
-.checkCell input {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--correo-blue);
-  cursor: pointer;
 }
 
 .row {

@@ -52,6 +52,7 @@ import {
   SAVED_ORIGIN_ADDRESSES,
   branchesByProvince,
 } from '../mocks/shipments.mocks'
+import fileTextIcon from '@/assets/icons/file-text-muted.svg'
 import packageOpenIcon from '@/assets/icons/package-open.svg'
 import layout from './NewShipmentPage.module.css'
 import formLayout from '../forms/ShipmentForm.module.css'
@@ -67,13 +68,12 @@ const STEP_LABELS: Record<InternationalWizardStep, InternationalStep> = {
   DESTINO: 'Destino',
 }
 
-/** Servicios internacionales documentados (doc funcional §9.2), en el orden a mostrar. */
-const INTERNATIONAL_SERVICES: readonly InternationalService[] = [
-  'EMS_PAQUETERIA',
-  'ENCOMIENDA_INTERNACIONAL',
-  'PEQUENO_PAQUETE',
-  'EMS_DOCUMENTACION',
-]
+/**
+ * PM-09 (16/12/2026): por ahora solo los dos servicios que mostró DEV. Por detrás, cada servicio
+ * agrupa «materiales» (peso, volumen y medidas) y el backend decide cuál aplica: es una regla dinámica.
+ * Encomienda Internacional y EMS Documentación quedan fuera.
+ */
+const INTERNATIONAL_SERVICES: readonly InternationalService[] = ['EMS_PAQUETERIA', 'PEQUENO_PAQUETE']
 
 const EMPTY_DESTINATARIO: DestinatarioValues = {
   fullName: '',
@@ -84,8 +84,6 @@ const EMPTY_DESTINATARIO: DestinatarioValues = {
   taxId: '',
 }
 
-/** Doc funcional §7.2: con más de 2 kg declarados, sólo sucursales con asiento aduanero. */
-const CUSTOMS_OFFICE_REQUIRED_OVER_KG = 2
 
 /**
  * Categorías — Figma DEC-05 (16096:40647 / 16096:40697). Sin fines comerciales:
@@ -103,7 +101,6 @@ const COMMERCIAL_CATEGORY = 'MERCADERIA'
 const COMMERCIAL_CATEGORIES: readonly SelectOption[] = [{ value: COMMERCIAL_CATEGORY, label: 'Venta de mercadería' }]
 
 /** DEC-01 (16096:39520) — PENDIENTE: regla a confirmar con la PM. */
-const MAX_UNITS_PER_ARTICLE_NON_COMMERCIAL = 3
 
 /** DEC-04 (16096:40314): duración simulada de la consulta a ARCA. */
 const ARCA_VALIDATION_MS = 1200
@@ -127,9 +124,9 @@ const VOLUMETRIC_DIVISOR = 6000
 
 const PACKAGE_LIGHTER_THAN_CONTENT_ERROR =
   'El peso total del paquete incluye el contenido y el embalaje. No puede ser menor al peso total del contenido declarado. Revisá el peso ingresado para continuar.'
-/** D-25: límites generales (Encomienda / EMS). Texto propuesto, a validar. */
+/** PM-34 (17/12/2026): suma de los lados hasta 105 cm y ningún lado de más de 90 cm. */
 const PACKAGE_MEASURES_ERROR =
-  'El paquete supera las medidas máximas para envíos internacionales: el lado más largo puede medir hasta 105 cm y el lado más largo más el contorno, hasta 200 cm. Si excede estas medidas, Correo Argentino rechazará el paquete. Revisá las dimensiones ingresadas para continuar.'
+  'El paquete supera las medidas máximas para envíos internacionales: la suma de largo, ancho y alto puede ser de hasta 105 cm y ningún lado puede medir más de 90 cm. Si excede estas medidas, Correo Argentino rechazará el paquete. Revisá las dimensiones ingresadas para continuar.'
 const PACKAGE_WEIGHT_ERROR =
   'El peso del paquete supera el máximo permitido para envíos internacionales. Ingresá un peso de hasta 20 kg para continuar.'
 
@@ -157,8 +154,8 @@ function packageRuleErrors(
   const weight = positiveNumber(packageWeightKg)
   const errors: string[] = []
 
-  // D-25: el paquete tiene que entrar en algún servicio (lado más largo ≤ 105 cm y lado más
-  // largo + contorno ≤ 200 cm). Los límites de Pequeño Paquete (90 / 60 cm, 14 × 9 cm, 2 kg)
+  // PM-34: el paquete tiene que entrar en las medidas internacionales (L + A + E ≤ 105 cm y
+  // ningún lado > 90 cm). Los límites de Pequeño Paquete (90 / 60 cm, 14 × 9 cm, 2 kg)
   // se aplican al elegir el servicio en Destino.
   const measuresExceeded =
     length !== null && width !== null && height !== null && exceedsInternationalMeasures([length, width, height])
@@ -277,6 +274,8 @@ export function InternationalShipmentPage() {
   const [pendingCategory, setPendingCategory] = useState<string | null>(null)
   const [articles, setArticles] = useState<readonly DeclaredArticle[]>([])
   const [isArticleModalOpen, setArticleModalOpen] = useState(false)
+  /** PM-16: artículo que se está editando (null = el modal agrega uno nuevo). */
+  const [editingArticle, setEditingArticle] = useState<DeclaredArticle | null>(null)
 
   const [frequentMeasureId, setFrequentMeasureId] = useState('-1')
   const [lengthCm, setLengthCm] = useState('')
@@ -285,6 +284,8 @@ export function InternationalShipmentPage() {
   const [packageWeightKg, setPackageWeightKg] = useState('')
 
   const [originRemitenteId, setOriginRemitenteId] = useState('-1')
+  // PM-06 (17/12/2026): domicilio de devolución, para productos ya entregados que el cliente devuelve.
+  const [originReturnId, setOriginReturnId] = useState('-1')
   const [originProvinceCode, setOriginProvinceCode] = useState('-1')
   const [originBranchCode, setOriginBranchCode] = useState('-1')
 
@@ -339,9 +340,8 @@ export function InternationalShipmentPage() {
   const totalValueUsd = articles.reduce((sum, article) => sum + articleTotalPriceUsd(article), 0)
   const totalWeightKg = articles.reduce((sum, article) => sum + articleTotalWeightKg(article), 0)
 
-  /** Doc funcional §7.2: más de 2 kg → sólo sucursales con asiento aduanero. */
-  const originRequiresCustomsOffice = totalWeightKg > CUSTOMS_OFFICE_REQUIRED_OVER_KG
-  const originBranchOptions = branchesByProvince(originProvinceCode, originRequiresCustomsOffice)
+  /** D-42 (16/12/2026): en internacional solo se ofrecen sucursales con asiento aduanero, pese lo que pese. */
+  const originBranchOptions = branchesByProvince(originProvinceCode, true)
 
   /** País elegido en Declaración, mostrado (no editable) en Destino — doc funcional §8.4. */
   const destinationCountryLabel = COUNTRIES.find((option) => option.value === country)?.label ?? '-'
@@ -357,8 +357,14 @@ export function InternationalShipmentPage() {
    */
   const usesZonos = country === '-1' || countryUsesZonos(country, zonosDestino)
   const contentInZonos = country !== '-1' && usesZonos && !commercial
-  /** Texto del check (ambiente QA: «del regalo»; para las otras categorías, supuesto a validar). */
-  const zonosContentLabel = category === 'REGALO' ? 'del regalo' : category === 'DOCUMENTO' ? 'de los documentos' : 'del envío'
+  /**
+   * Relevamiento DEV QA (17/12/2026, Figma `16999:52620`): con Zonos y sin fines comerciales,
+   * «Documento» tampoco carga documentos, pero no se declara en Zonos: se confirma que el envío
+   * lleva solo documentos.
+   */
+  const documentsOnly = contentInZonos && category === 'DOCUMENTO'
+  /** Texto del check de Zonos (DEV QA 17/12/2026: Regalo y Ayuda familiar, Figma `16999:52576`). */
+  const zonosContentLabel = category === 'AYUDA_FAMILIAR' ? 'de la ayuda familiar' : 'del regalo'
   const totalUnits = articles.reduce((sum, article) => sum + article.quantity, 0)
 
   /** PEI «Mis envíos»: al guardar en el paso 4 el envío aparece en Mis envíos, pendiente de gestionar. */
@@ -389,6 +395,7 @@ export function InternationalShipmentPage() {
           quantity: article.quantity,
           unitPriceUsd: article.unitPriceUsd,
           unitWeightKg: article.unitWeightKg,
+          origin: article.countryOfOrigin,
         })),
         measures: hasMeasures ? `${lengthCm} × ${widthCm} × ${heightCm} cm` : '-',
         weightKg: Number(packageWeightKg) || totalWeightKg,
@@ -441,18 +448,20 @@ export function InternationalShipmentPage() {
         quantity: 3,
         unitPriceUsd: 40,
         unitWeightKg: 1,
+        countryOfOrigin: 'AR',
       },
     ])
     setDeclarationAccepted(true)
     setZonosContentConfirmed(true)
     {
-      setLengthCm('50')
-      setWidthCm('40')
+      setLengthCm('40')
+      setWidthCm('35')
       setHeightCm('30')
       setPackageWeightKg('12')
     }
     {
       setOriginRemitenteId(SAVED_ORIGIN_ADDRESSES[0]?.value ?? '-1')
+      setOriginReturnId(SAVED_ORIGIN_ADDRESSES[1]?.value ?? '-1')
       const province = PROVINCE_OPTIONS.find((option) => branchesByProvince(option.value, true).length > 0)
       setOriginProvinceCode(province?.value ?? '-1')
       setOriginBranchCode(province === undefined ? '-1' : (branchesByProvince(province.value, true)[0]?.value ?? '-1'))
@@ -505,6 +514,7 @@ export function InternationalShipmentPage() {
     setHeightCm('')
     setPackageWeightKg('')
     setOriginRemitenteId('-1')
+    setOriginReturnId('-1')
     setOriginProvinceCode('-1')
     setOriginBranchCode('-1')
     setDestinatario(EMPTY_DESTINATARIO)
@@ -538,7 +548,7 @@ export function InternationalShipmentPage() {
    */
   const ZONOS_NOTICE_TEXT = 'Es necesario que tengas en cuenta la siguiente restricción para tu envío.'
   const zonosNotices =
-    commercial && !contentInZonos && articles.length > 0 && contentCheck === 'avisos'
+    commercial && usesZonos && articles.length > 0 && contentCheck === 'avisos'
       ? [
           { type: 'PRODUCT_COMPLIANCE', title: 'Requisitos del producto' },
           { type: 'INFORMATION', title: 'Información del destino' },
@@ -555,17 +565,14 @@ export function InternationalShipmentPage() {
     }
     // D-38: con el contenido declarado en Zonos, las reglas de artículos no aplican acá.
     if (contentInZonos) return null
-    if (articles.length > 0 && contentCheck === 'block') {
+    // FP-15 (16/12/2026): Zonos revisa el contenido solo con fines comerciales y destino con Zonos
+    // (sin fines comerciales con Zonos no se cargan artículos; sin Zonos no hay revisión).
+    if (commercial && usesZonos && articles.length > 0 && contentCheck === 'block') {
       return {
         message: `El contenido declarado no está permitido para envíos con destino a ${destinationCountryLabel}. Para continuar, deberás eliminarlo o modificar la declaración del contenido.`,
       }
     }
-    if (!commercial && articles.some((article) => article.quantity > MAX_UNITS_PER_ARTICLE_NON_COMMERCIAL)) {
-      return {
-        message: `En envíos sin fines comerciales se permiten hasta ${MAX_UNITS_PER_ARTICLE_NON_COMMERCIAL} unidades de la misma especie por paquete. Editá la cantidad del artículo.`,
-        actionHint: `Revisá la cantidad por artículo (máximo ${MAX_UNITS_PER_ARTICLE_NON_COMMERCIAL} unidades).`,
-      }
-    }
+    // PM-25 (16/12/2026): sin límite de unidades por artículo, al menos por ahora.
     if (totalWeightKg > MAX_SHIPMENT_WEIGHT_KG) {
       return {
         message: `El peso declarado supera el máximo de ${MAX_SHIPMENT_WEIGHT_KG} kg por bulto.`,
@@ -585,12 +592,22 @@ export function InternationalShipmentPage() {
     },
     contentInZonos
       ? // D-38: con Zonos y sin fines comerciales, el único requisito es confirmar (FV: requiresExplicitAction).
-        [!zonosContentConfirmed && 'Tenés que confirmar que vas a declarar el contenido en Zonos.']
+        [
+          !zonosContentConfirmed &&
+            (documentsOnly
+              ? // Texto pendiente de confirmar: DEV QA solo mostró el error de la casilla de Zonos.
+                'Tenés que confirmar que el envío contiene solo documentos.'
+              : 'Tenés que confirmar que vas a declarar el contenido en Zonos.'),
+        ]
       : [
           articles.length === 0 &&
             (articleKind === 'DOCUMENT' ? 'Tenés que agregar al menos un documento.' : 'Tenés que agregar al menos un artículo.'),
           // PM-01 (15/12/2026): el check de la Declaración de Exportación Simplificada Postal es solo con fines comerciales.
           commercial && !declarationAccepted && 'Tenés que confirmar la declaración jurada.',
+          // PEI-294: artículos guardados antes del cambio, sin «Hecho en» (a confirmar).
+          articleKind === 'ARTICLE' &&
+            articles.some((article) => article.countryOfOrigin === '') &&
+            'Tenés que indicar dónde se fabricó cada artículo. Editá los que dicen «Falta indicar».',
         ],
   )
 
@@ -605,7 +622,8 @@ export function InternationalShipmentPage() {
   )
 
   const originForm = useFormValidation({
-    returnAddress: originRemitenteId === '-1' ? chooseText('una dirección de devolución') : null,
+    senderAddress: originRemitenteId === '-1' ? chooseText('un domicilio remitente/depósito') : null,
+    returnAddress: originReturnId === '-1' ? chooseText('un domicilio de devolución') : null,
     province: originProvinceCode === '-1' ? chooseText('una provincia') : null,
     branch: originBranchCode === '-1' ? chooseText('una sucursal de origen') : null,
   })
@@ -646,7 +664,10 @@ export function InternationalShipmentPage() {
     { label: 'Categoría de envío', value: categoryLabel },
     // D-38 y PM-20 (16/12/2026): con el contenido declarado en Zonos no hay artículos para resumir;
     // en todos lados se muestra «Se declara en Zonos» (DEV todavía muestra 0 / USD 0,00 / 0,000 kg).
-    ...(contentInZonos
+    // Documento con Zonos: el Resumen está pendiente de definir; por ahora solo País, Rango y Categoría.
+    ...(documentsOnly
+      ? []
+      : contentInZonos
       ? [{ label: 'Contenido', value: 'Se declara en Zonos' }]
       : [
           {
@@ -683,7 +704,8 @@ export function InternationalShipmentPage() {
     },
   ]
 
-  const returnAddressLabel = SAVED_ORIGIN_ADDRESSES.find((o) => o.value === originRemitenteId)?.label
+  const senderAddressLabel = SAVED_ORIGIN_ADDRESSES.find((o) => o.value === originRemitenteId)?.label
+  const returnAddressLabel = SAVED_ORIGIN_ADDRESSES.find((o) => o.value === originReturnId)?.label
   const originBranchLabel = originBranchOptions.find((o) => o.value === originBranchCode)?.label
   const summaryOriginRows = [
     {
@@ -691,7 +713,8 @@ export function InternationalShipmentPage() {
       value: userFullName(user),
       stacked: true,
     },
-    { label: 'Remitente', value: returnAddressLabel ?? '-', stacked: true },
+    { label: 'Remitente', value: senderAddressLabel ?? '-', stacked: true },
+    { label: 'Devolución', value: returnAddressLabel ?? '-', stacked: true },
     {
       label: 'Sucursal de imposición',
       value: originBranchLabel ?? '-',
@@ -935,10 +958,18 @@ export function InternationalShipmentPage() {
                     {contentInZonos ? (
                       <>
                         {/* D-38 (ambiente QA, captura 06:54): el contenido se declara solo en Zonos. */}
-                        <EmptyState title="El contenido se declara en Zonos" iconSrc={packageOpenIcon} />
+                        {documentsOnly ? (
+                          <EmptyState title="" iconSrc={fileTextIcon} />
+                        ) : (
+                          <EmptyState title="El contenido se declara en Zonos" iconSrc={packageOpenIcon} emphasis />
+                        )}
                         <Checkbox
                           id="zonos-content-confirmed"
-                          label={`Confirmo que declararé el contenido ${zonosContentLabel} en Zonos (sin cargar artículos aquí)`}
+                          label={
+                            documentsOnly
+                              ? 'Confirmo que el envío contiene exclusivamente documentos y ningún artículo sujeto a tributos'
+                              : `Confirmo que declararé el contenido ${zonosContentLabel} en Zonos (sin cargar artículos aquí)`
+                          }
                           checked={zonosContentConfirmed}
                           onChange={setZonosContentConfirmed}
                         />
@@ -965,6 +996,10 @@ export function InternationalShipmentPage() {
                             key={article.id}
                             article={article}
                             onRemove={removeArticle}
+                            onEdit={(item) => {
+                              setEditingArticle(item)
+                              setArticleModalOpen(true)
+                            }}
                             defaultOpen={index === articles.length - 1}
                             kind={articleKind}
                           />
@@ -1197,7 +1232,7 @@ export function InternationalShipmentPage() {
                     <div className={styles.mapPlaceholder} aria-hidden="true" />
                   </div>
 
-                  {/* «Remitente» (Figma 11695:15625): dirección de devolución, debajo de la sucursal. */}
+                  {/* «Remitente» (Figma 11695:15625): domicilio remitente/depósito; debajo, «Devolución» (PM-06). */}
                   <div className={styles.originLayout}>
                     <div className={styles.fields}>
                       <div className={styles.originSubsection}>
@@ -1208,12 +1243,26 @@ export function InternationalShipmentPage() {
                         </p>
                         <Select
                           id="origin-remitente"
-                          label="Dirección de devolución"
+                          label="Domicilio remitente/depósito"
                           className={styles.originField}
                           options={SAVED_ORIGIN_ADDRESSES}
                           value={originRemitenteId}
-                          {...originForm.field('returnAddress')}
+                          {...originForm.field('senderAddress')}
                           onChange={(event) => setOriginRemitenteId(event.currentTarget.value)}
+                        />
+                      </div>
+                      {/* PM-06 (17/12/2026): «Devolución», como en Direcciones (MIC-009). */}
+                      <div className={styles.originSubsection}>
+                        <h4 className={styles.originSubsectionTitle}>Devolución</h4>
+                        <p className={styles.hint}>Para productos ya entregados que el cliente devuelve.</p>
+                        <Select
+                          id="origin-devolucion"
+                          label="Domicilio de devolución"
+                          className={styles.originField}
+                          options={SAVED_ORIGIN_ADDRESSES}
+                          value={originReturnId}
+                          {...originForm.field('returnAddress')}
+                          onChange={(event) => setOriginReturnId(event.currentTarget.value)}
                         />
                         <ErrorBox errors={originForm.errors} />
                       </div>
@@ -1265,7 +1314,7 @@ export function InternationalShipmentPage() {
                 {/* Servicio postal: se elige al final de Destino (doc funcional
                     §9.1), nunca en Paquete ni en Origen. */}
                 <section className={cn(styles.section, styles.narrowSection)}>
-                  <h4 className={styles.sectionTitle}>Servicio Postal</h4>
+                  <h4 className={styles.sectionTitle}>Servicio postal</h4>
                   <p className={cn(styles.hint, styles.smallText)}>Disponibles según destino y peso declarado</p>
                   <div className={styles.postalServiceList}>
                     {visibleServices.length === 0 && (
@@ -1448,11 +1497,20 @@ export function InternationalShipmentPage() {
 
       <AddArticleModal
         isOpen={isArticleModalOpen}
-        onClose={() => setArticleModalOpen(false)}
+        onClose={() => {
+          setArticleModalOpen(false)
+          setEditingArticle(null)
+        }}
         kind={articleKind}
         commercial={commercial}
         maxWeightKg={MAX_SHIPMENT_WEIGHT_KG}
+        editing={editingArticle}
         onSubmit={(input) => {
+          if (editingArticle !== null) {
+            const id = editingArticle.id
+            setArticles((current) => current.map((item) => (item.id === id ? { ...input, id } : item)))
+            return
+          }
           const article: DeclaredArticle = {
             ...input,
             id: crypto.randomUUID(),

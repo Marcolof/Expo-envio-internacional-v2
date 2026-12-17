@@ -76,7 +76,7 @@ export function DestinoFields({
 
       <Input
         id="destination-country-readonly"
-        label="País de destino seleccionado:"
+        label="País de destino"
         value={destinationCountryLabel}
         disabled
         readOnly
@@ -100,7 +100,6 @@ export function DestinoFields({
         <Input
           id="destination-postal-code"
           label="Código postal"
-          hint="Código postal · Ej.: 11200"
           value={postalCode}
           {...validation?.('destination-postal-code')}
           onChange={(event) => onPostalCodeChange(event.currentTarget.value)}

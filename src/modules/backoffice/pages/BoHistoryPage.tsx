@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAutofillRequests } from '@/demo/flow/flowProgress'
 import { cn } from '@/shared/lib/cn'
@@ -26,25 +26,25 @@ import styles from './BoHistoryPage.module.css'
 type SearchTab = 'cuit' | 'fecha'
 
 /**
- * Columnas de «Tabla envíos BO» (Figma `2019:12458`, 03/12/2026). Los montos van
- * alineados a la derecha y «Total» queda fijo a la derecha mientras el resto scrollea.
+ * Columnas de «Tabla envíos BO» (Figma `2019:12458`), iguales a la tabla de referencia del
+ * cliente (`2074:15938`, D-45, 17/12/2026): sin IVA ni casilla de selección; textos a la
+ * izquierda y montos a la derecha. «Remitente» queda fijo a la izquierda y «Total» a la
+ * derecha mientras el resto scrollea. `width` = ancho de la columna en Figma.
  */
-const COLUMNS: readonly { readonly label: string; readonly amount?: boolean }[] = [
-  { label: 'Remitente' },
-  { label: 'N.° cliente SAP' },
-  { label: 'Tracking' },
-  { label: 'DJEN' },
-  { label: 'LMAN' },
-  { label: 'Registrado' },
-  { label: 'Servicio' },
-  { label: 'N.° factura SAP' },
-  { label: 'Fecha factura' },
-  { label: 'Servicio postal', amount: true },
-  { label: 'Tasa de gestión', amount: true },
-  { label: 'Derecho de exportación', amount: true },
-  { label: 'Costo de no representación', amount: true },
-  { label: 'Cotización USD (BNA billete venta)', amount: true },
-  { label: 'IVA', amount: true },
+const COLUMNS: readonly { readonly label: string; readonly width: number; readonly amount?: boolean }[] = [
+  { label: 'N.° cliente SAP', width: 140 },
+  { label: 'Tracking', width: 157 },
+  { label: 'DJEN', width: 157 },
+  { label: 'LMAN', width: 179 },
+  { label: 'Registrado', width: 147 },
+  { label: 'Fecha factura', width: 124 },
+  { label: 'Servicio', width: 179 },
+  { label: 'N.° factura SAP', width: 179 },
+  { label: 'Servicio postal', width: 179, amount: true },
+  { label: 'Tasa de gestión', width: 179, amount: true },
+  { label: 'Derecho de exportación', width: 244, amount: true },
+  { label: 'Costo de no representación', width: 237, amount: true },
+  { label: 'Cotización USD', width: 173, amount: true },
 ]
 
 /**
@@ -61,7 +61,6 @@ export function BoHistoryPage() {
   // Sin parámetro, el rango arranca con el de ejemplo; vacío (`desde=`) es un campo borrado.
   const from = params.get('desde') ?? BO_DEMO_RANGE.from
   const to = params.get('hasta') ?? BO_DEMO_RANGE.to
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
 
   /** `null` saca el parámetro de la URL. */
   const update = (next: Record<string, string | null>) => {
@@ -84,16 +83,6 @@ export function BoHistoryPage() {
   )
   const searched = tab === 'cuit' ? query.trim() !== '' : from !== '' && to !== ''
   const invalidRange = tab === 'fecha' && from !== '' && to !== '' && to < from
-
-  const allSelected = rows.length > 0 && rows.every((row) => selected.has(row.id))
-  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(rows.map((row) => row.id)))
-  const toggleOne = (tracking: string) =>
-    setSelected((current) => {
-      const next = new Set(current)
-      if (next.has(tracking)) next.delete(tracking)
-      else next.add(tracking)
-      return next
-    })
 
   const open = (row: BoShipment) =>
     navigate(`/backoffice/envios/${row.id}`, { state: { from: location.pathname + location.search } })
@@ -178,21 +167,21 @@ export function BoHistoryPage() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th className={styles.checkCell}>
-                  <input
-                    type="checkbox"
-                    aria-label="Seleccionar todos"
-                    checked={allSelected}
-                    disabled={rows.length === 0}
-                    onChange={toggleAll}
-                  />
+                <th className={styles.stickyLeft} style={{ minWidth: 140, width: 140 }}>
+                  Remitente
                 </th>
                 {COLUMNS.map((column) => (
-                  <th key={column.label} className={cn(column.amount && styles.amount)}>
+                  <th
+                    key={column.label}
+                    className={cn(column.amount && styles.amount)}
+                    style={{ minWidth: column.width, width: column.width }}
+                  >
                     {column.label}
                   </th>
                 ))}
-                <th className={cn(styles.amount, styles.sticky)}>Total</th>
+                <th className={cn(styles.amount, styles.sticky)} style={{ minWidth: 120, width: 120 }}>
+                  Total
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -200,15 +189,7 @@ export function BoHistoryPage() {
                 const { date, time } = splitDateTime(row.registeredAt)
                 return (
                   <tr key={row.id} className={styles.row} onClick={() => open(row)}>
-                    <td className={styles.checkCell} onClick={(event) => event.stopPropagation()}>
-                      <input
-                        type="checkbox"
-                        aria-label={`Seleccionar ${row.tracking}`}
-                        checked={selected.has(row.id)}
-                        onChange={() => toggleOne(row.id)}
-                      />
-                    </td>
-                    <td>
+                    <td className={styles.stickyLeft}>
                       <span className={styles.strong}>{row.sender.name}</span>
                       <span className={styles.sub}>{row.sender.cuit}</span>
                     </td>
@@ -222,7 +203,7 @@ export function BoHistoryPage() {
                           open(row)
                         }}
                       >
-                        {row.tracking}
+                        {row.tracking === '-' ? 'En generación' : row.tracking}
                       </button>
                     </td>
                     <td>{row.djen}</td>
@@ -231,15 +212,14 @@ export function BoHistoryPage() {
                       <span className={styles.dark}>{date}</span>
                       <span className={styles.sub}>{time}</span>
                     </td>
+                    <td>{row.sapInvoiceDate}</td>
                     <td className={styles.service}>{row.service}</td>
                     <td>{row.sapInvoice}</td>
-                    <td>{row.sapInvoiceDate}</td>
                     <td className={styles.amount}>{formatArs(row.costs.postal)}</td>
                     <td className={styles.amount}>{formatArs(row.costs.managementFee)}</td>
                     <td className={styles.amount}>{formatUsd(row.costs.exportDutyUsd)}</td>
                     <td className={styles.amount}>{formatArs(row.costs.noRepresentation)}</td>
                     <td className={styles.amount}>{formatArs(row.costs.usdRate)}</td>
-                    <td className={styles.amount}>Exento</td>
                     <td className={cn(styles.amount, styles.sticky, styles.total)}>{formatArs(row.costs.total)}</td>
                   </tr>
                 )

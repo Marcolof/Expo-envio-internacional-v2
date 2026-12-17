@@ -36,6 +36,11 @@
   line-height: var(--line-height-snug);
 }
 
+/* Figma 16832:49270: SemiBold 16 en Text/Headers/color-text-primary. */
+.titleEmphasis {
+  color: var(--text-primary);
+}
+
 .description {
   max-width: 42ch;
   color: var(--text-muted);

@@ -68,7 +68,8 @@ export function Modal({
     if (!isOpen) return
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && closable) onClose()
+      // Un control interno (p. ej. una lista desplegable abierta) puede consumir Escape con preventDefault.
+      if (event.key === 'Escape' && closable && !event.defaultPrevented) onClose()
     }
 
     const previousOverflow = document.body.style.overflow

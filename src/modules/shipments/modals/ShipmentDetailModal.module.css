@@ -1,0 +1,48 @@
+/* PM-26: modal «Detalles del envío internacional» (Figma 11786:87001). */
+.section {
+  border: var(--border-width-thin) solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  margin-bottom: var(--space-4);
+  text-align: left;
+}
+
+.section:last-child {
+  margin-bottom: 0;
+}
+
+.sectionLabel {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-sunken);
+  color: var(--text-primary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.table {
+  display: flex;
+  flex-direction: column;
+}
+
+.block {
+  display: grid;
+}
+
+.head,
+.cell {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-xs);
+  border-top: var(--border-width-thin) solid var(--border-subtle);
+  overflow-wrap: anywhere;
+}
+
+.head {
+  color: var(--text-primary);
+  font-weight: var(--font-weight-semibold);
+  background: var(--surface-page);
+}
+
+.cell {
+  color: var(--text-secondary);
+}

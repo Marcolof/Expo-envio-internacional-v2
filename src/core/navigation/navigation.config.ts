@@ -53,19 +53,27 @@ export const SIDEBAR_RAIL: readonly SidebarRailItem[] = [
   { id: 'nuevo-envio', label: 'Nuevo envío', icon: addIcon, mobileOnly: true },
 ]
 
+/** Subítem del cajón. Solo navega si tiene `to`. */
+export interface SidebarDrawerChild {
+  readonly label: string
+  readonly to?: string
+}
+
 /** Entrada del cajón mobile (offcanvas). */
 export interface SidebarDrawerItem {
   readonly id: string
   readonly label: string
   readonly icon: string
-  readonly children?: readonly string[]
+  readonly children?: readonly SidebarDrawerChild[]
   /** En el original: `d-lg-none`. */
   readonly mobileOnly?: boolean
 }
 
 /**
- * Menú del offcanvas del HTML de referencia.
- * Los hijos se muestran al expandir; no navegan.
+ * Menú del cajón (hamburguesa), como Mi Correo QA (17/12/2026).
+ * Solo «Envíos pagados» y «Envíos pendientes» navegan: los dos llevan a Mis envíos
+ * internacional, porque en la pestaña Internacional no hay pagados/pendientes.
+ * El resto de los ítems es decorativo.
  */
 export const SIDEBAR_DRAWER: readonly SidebarDrawerItem[] = [
   { id: 'panel', label: 'Panel', icon: homeIcon },
@@ -73,19 +81,23 @@ export const SIDEBAR_DRAWER: readonly SidebarDrawerItem[] = [
     id: 'mis-envios',
     label: 'Mis envíos',
     icon: cajaIcon,
-    children: ['Envios pagados', 'Envios pendientes', 'Envíos de usuarios'],
+    children: [
+      { label: 'Envíos pagados', to: '/internacional/envios' },
+      { label: 'Envíos pendientes', to: '/internacional/envios' },
+      { label: 'Envíos de usuarios' },
+    ],
   },
   {
     id: 'servicios',
     label: 'Servicios',
     icon: serviciosIcon,
-    children: ['Oficios judiciales', 'Mis Comunicaciones Digitales'],
+    children: [{ label: 'Oficios judiciales' }, { label: 'Mis Comunicaciones Digitales' }],
   },
   {
     id: 'mi-saldo',
     label: 'Mi saldo',
     icon: monedaIcon,
-    children: ['Saldo: $*** ARS', 'Recargar saldo', 'Movimientos', 'Comprobantes'],
+    children: [{ label: 'Saldo: $*** ARS' }, { label: 'Recargar saldo' }, { label: 'Movimientos' }, { label: 'Comprobantes' }],
   },
   { id: 'integraciones', label: 'Integraciones', icon: enchufeIcon },
   {
@@ -94,12 +106,12 @@ export const SIDEBAR_DRAWER: readonly SidebarDrawerItem[] = [
     icon: personaIcon,
     mobileOnly: true,
     children: [
-      'Mi Perfil',
-      'Agregar Usuarios',
-      'Mis Promociones',
-      'Estadísticas',
-      'Ingresar Reclamos',
-      'Cerrar sesión',
+      { label: 'Mi Perfil' },
+      { label: 'Agregar Usuarios' },
+      { label: 'Mis Promociones' },
+      { label: 'Estadísticas' },
+      { label: 'Ingresar Reclamos' },
+      { label: 'Cerrar sesión' },
     ],
   },
   { id: 'nuevo-envio', label: 'Nuevo envío', icon: addIcon, mobileOnly: true },

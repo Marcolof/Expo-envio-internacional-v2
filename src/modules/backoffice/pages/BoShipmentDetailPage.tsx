@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useToast } from '@/shared/ui'
 import { cn } from '@/shared/lib/cn'
+import { countryName } from '@/shared/lib/worldCountries'
 import {
   BO_STATUS,
   BO_USD_RATE,
@@ -58,6 +59,14 @@ export function BoShipmentDetailPage() {
   const { short } = splitDateTime(shipment.registeredAt)
   const itemsCount = shipment.items.reduce((sum, item) => sum + item.quantity, 0)
   const status = BO_STATUS[shipment.status]
+  const hasTracking = shipment.tracking !== '-'
+  /*
+   * 17/12/2026: casos nuevos de Mi Correo. Con Zonos y sin fines comerciales el contenido se
+   * declara en Zonos (no hay artículos ni valor en Mi Correo); sin Zonos no hay ID de Zonos y
+   * Correo declara el contenido; sin fines comerciales no se pide posición arancelaria.
+   */
+  const inZonos = shipment.contentInZonos
+  const zonosId = shipment.zonos === null ? 'No aplica' : shipment.zonos.id
 
   const copy = () => {
     void navigator.clipboard?.writeText(shipment.tracking)
@@ -75,10 +84,12 @@ export function BoShipmentDetailPage() {
         <div>
           <h1 className={styles.name}>{shipment.sender.name}</h1>
           <div className={styles.meta}>
-            <span className={styles.number}>#{shipment.tracking}</span>
-            <button type="button" className={styles.copy} aria-label="Copiar número de seguimiento" onClick={copy}>
-              <CopyIcon />
-            </button>
+            <span className={styles.number}>{hasTracking ? `#${shipment.tracking}` : 'N° de seguimiento en generación'}</span>
+            {hasTracking && (
+              <button type="button" className={styles.copy} aria-label="Copiar número de seguimiento" onClick={copy}>
+                <CopyIcon />
+              </button>
+            )}
             <Pill tone={status.tone}>{status.label}</Pill>
             <span className={styles.registered}>Registrado el {short}</span>
           </div>
@@ -94,8 +105,8 @@ export function BoShipmentDetailPage() {
       </div>
 
       <div className={styles.ids}>
-        <Field label="Tracking/ID internacional">{shipment.tracking}</Field>
-        <Field label="ID declaración Zonos">{shipment.zonos.id}</Field>
+        <Field label="Tracking/ID internacional">{hasTracking ? shipment.tracking : 'En generación'}</Field>
+        <Field label="ID declaración Zonos">{zonosId}</Field>
         <Field label="DJEN">{shipment.djen}</Field>
         <Field label="LMAN">{shipment.lman}</Field>
         <Field label="Factura SAP">{shipment.sapInvoice}</Field>
@@ -114,12 +125,12 @@ export function BoShipmentDetailPage() {
                 {shipment.commercial ? 'Con fines comerciales' : 'Sin fines comerciales'}
               </Field>
               <Field label="Categoría de envío">{shipment.category}</Field>
-              <Field label="Cantidad de artículos">{itemsCount}</Field>
+              <Field label="Cantidad de artículos">{inZonos ? 'Se declara en Zonos' : itemsCount}</Field>
             </div>
             <div className={cn(styles.grid, styles.divided)}>
               <div className={styles.field}>
                 <span className={styles.labelLg}>Valor total declarado</span>
-                <span className={styles.valueLg}>{formatUsd(shipment.declaredUsd)}</span>
+                <span className={styles.valueLg}>{inZonos ? 'Se declara en Zonos' : formatUsd(shipment.declaredUsd)}</span>
               </div>
               <div className={styles.field}>
                 <span className={styles.labelLg}>Peso declarado</span>
@@ -130,8 +141,20 @@ export function BoShipmentDetailPage() {
 
           <Card
             title="Contenido declarado"
-            aside={`${shipment.items.length} ${shipment.items.length === 1 ? 'ítem' : 'ítems'}`}
+            aside={
+              inZonos ? (
+                <Pill tone="neutral">En Zonos</Pill>
+              ) : (
+                `${shipment.items.length} ${shipment.items.length === 1 ? 'ítem' : 'ítems'}`
+              )
+            }
           >
+            {inZonos && (
+              <p className={styles.noteFlat}>
+                El cliente declaró el contenido en Zonos: Mi Correo no tiene artículos ni valor declarado de este
+                envío. Consultalo en Zonos con el ID de declaración {zonosId}.
+              </p>
+            )}
             {shipment.items.map((item) => (
               <div key={item.name} className={styles.item}>
                 <div className={styles.itemHead}>
@@ -141,12 +164,13 @@ export function BoShipmentDetailPage() {
                   </span>
                 </div>
                 <div className={styles.grid}>
-                  <Field label="Posición arancelaria">{item.hsCode}</Field>
+                  <Field label="Posición arancelaria">{item.hsCode === '' ? 'No aplica' : item.hsCode}</Field>
                   <Field label="Unidad de medida">{item.unit}</Field>
                   <Field label="Peso unitario">{formatKg(item.unitWeightKg)}</Field>
                   <Field label="Peso total">{formatKg(item.unitWeightKg * item.quantity)}</Field>
                   <Field label="Valor unitario">{formatUsd(item.unitValueUsd)}</Field>
                   <Field label="Total">{formatUsd(item.unitValueUsd * item.quantity)}</Field>
+                  <Field label="Hecho en">{item.origin === '' ? 'Sin dato' : countryName(item.origin)}</Field>
                 </div>
                 <div className={styles.divided}>
                   <Field label="Derecho de exportación">{formatUsd(shipment.costs.exportDutyUsd)}</Field>
@@ -179,7 +203,7 @@ export function BoShipmentDetailPage() {
               <Field label="CUIT/CUIL" wide>
                 {shipment.sender.cuit}
               </Field>
-              <Field label="Dirección de devolución" wide>
+              <Field label="Domicilio remitente/depósito" wide>
                 {shipment.sender.returnAddress}
               </Field>
               <Field label="Sucursal de imposición" wide>
@@ -212,24 +236,35 @@ export function BoShipmentDetailPage() {
         </div>
 
         <div className={styles.column}>
-          <Card
-            title="Declaración Zonos"
-            aside={
-              <Pill tone={shipment.zonos.expired ? 'danger' : 'success'}>
-                {shipment.zonos.expired ? 'Caducada' : 'Asociada'}
-              </Pill>
-            }
-          >
-            <div className={styles.stack}>
-              <Field label="ID de declaración">{shipment.zonos.id}</Field>
-              <Field label="N° de seguimiento asociado">{shipment.tracking}</Field>
-            </div>
-            <p className={styles.note}>
-              {shipment.zonos.expired
-                ? 'El ID caducó o Zonos lo rechazó al asociarlo. El cliente tiene que cargar un ID nuevo en Gestionar; el pago se conserva.'
-                : 'Los derechos e impuestos del país de destino se prepagaron en Zonos. No forman parte de los costos de Correo Argentino.'}
-            </p>
-          </Card>
+          {shipment.zonos === null ? (
+            <Card title="Declaración Zonos" aside={<Pill tone="neutral">No aplica</Pill>}>
+              <p className={styles.noteFlat}>
+                {shipment.destination.country} no trabaja con Zonos: no hay ID de declaración ni prepago de derechos
+                e impuestos del país de destino. Correo Argentino declara el contenido con los artículos que cargó el
+                cliente.
+              </p>
+            </Card>
+          ) : (
+            <Card
+              title="Declaración Zonos"
+              aside={
+                <Pill tone={shipment.zonos.expired ? 'danger' : 'success'}>
+                  {shipment.zonos.expired ? 'Caducada' : 'Asociada'}
+                </Pill>
+              }
+            >
+              <div className={styles.stack}>
+                <Field label="ID de declaración">{shipment.zonos.id}</Field>
+                <Field label="N° de seguimiento asociado">{hasTracking ? shipment.tracking : 'En generación'}</Field>
+                <Field label="Contenido">{inZonos ? 'Declarado en Zonos' : 'Declarado en Mi Correo'}</Field>
+              </div>
+              <p className={styles.note}>
+                {shipment.zonos.expired
+                  ? 'El ID caducó o Zonos lo rechazó al asociarlo. El cliente tiene que cargar un ID nuevo en Gestionar; el pago se conserva.'
+                  : 'Los derechos e impuestos del país de destino se prepagaron en Zonos. No forman parte de los costos de Correo Argentino.'}
+              </p>
+            </Card>
+          )}
 
           <Card
             title="Factura E"
@@ -238,6 +273,8 @@ export function BoShipmentDetailPage() {
                 <Pill tone="neutral">No requiere</Pill>
               ) : shipment.invoiceE.number === null ? (
                 <Pill tone="warning">Pendiente</Pill>
+              ) : shipment.invoiceE.validating ? (
+                <Pill tone="warning">Validando en ARCA</Pill>
               ) : (
                 <Pill tone="success">Validada en ARCA</Pill>
               )
@@ -258,6 +295,12 @@ export function BoShipmentDetailPage() {
                 {shipment.invoiceE.number === null && (
                   <p className={styles.note}>
                     El cliente la carga en Mi Correo › Gestionar › Factura E. Hasta entonces el envío no se puede imponer.
+                  </p>
+                )}
+                {shipment.invoiceE.validating && (
+                  <p className={styles.note}>
+                    ARCA está validando la factura E que cargó el cliente. Hasta que la valide, el envío no se puede
+                    imponer.
                   </p>
                 )}
               </>

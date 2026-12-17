@@ -9,6 +9,7 @@ import { useToast } from '@/shared/ui/Toast'
 import internacionalIcon from '@/assets/icons/internacional.svg'
 import { setFlowStep } from '@/demo/flow/flowProgress'
 import { ScopeSwitch } from '../components/ScopeSwitch'
+import { ShipmentDetailModal } from '../modals/ShipmentDetailModal'
 import {
   STATUS_LABELS,
   rowUsesZonos,
@@ -189,6 +190,8 @@ export function InternationalShipmentsListPage() {
   const [labelModalOpen, setLabelModalOpen] = useState(false)
   useEffect(() => setFlowStep('MIS_ENVIOS'), [])
   const [toDelete, setToDelete] = useState<InternationalShipmentRow | null>(null)
+  // PM-26 (17/12/2026): «Ver detalle» abre el modal «Detalles del envío internacional».
+  const [detailRow, setDetailRow] = useState<InternationalShipmentRow | null>(null)
   const [toRepent, setToRepent] = useState<InternationalShipmentRow | null>(null)
 
   const createLabel = (row: InternationalShipmentRow) => {
@@ -241,7 +244,7 @@ export function InternationalShipmentsListPage() {
                 <td>
                   <RowMenu
                     row={row}
-                    onDetail={() => showToast('«Ver detalle» todavía no está en el prototipo.', 'info')}
+                    onDetail={() => setDetailRow(row)}
                     onModify={() => navigate('/internacional')}
                     onRepent={() => setToRepent(row)}
                     onDelete={() => setToDelete(row)}
@@ -282,6 +285,15 @@ export function InternationalShipmentsListPage() {
                     >
                       Crear rótulo
                     </button>
+                  ) : rowAction(row.status) === 'VER_DETALLE' ? (
+                    // PM-27 (opción C): estados en proceso, sin acción del usuario.
+                    <button
+                      type="button"
+                      className={`${styles.rowButton} ${styles.rowSecondary}`}
+                      onClick={() => setDetailRow(row)}
+                    >
+                      Ver detalle
+                    </button>
                   ) : (
                     // Figma: Buttons 2.0 · Size=S · Secondary.
                     <button
@@ -309,6 +321,8 @@ export function InternationalShipmentsListPage() {
       >
         <p className={styles.modalText}>Mientras procesamos tus rótulos, podés seguir operando con normalidad</p>
       </Modal>
+
+      <ShipmentDetailModal row={detailRow} onClose={() => setDetailRow(null)} />
 
       {/* D-29: Arrepentimiento (imagen de referencia del usuario). «Arrepentirme» va como botón secundario. */}
       <Modal

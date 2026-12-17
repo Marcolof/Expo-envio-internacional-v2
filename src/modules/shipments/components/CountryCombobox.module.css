@@ -1,0 +1,104 @@
+/*
+ * Combobox de país con bandera (PEI-294). El campo reutiliza
+ * `fieldControlClasses.control` (mismo alto, borde y radio que Input/Select) y la
+ * lista los tokens `--dropdown-*`, igual que `PhoneCountryCodeSelect`.
+ */
+
+.root {
+  position: relative;
+  width: 100%;
+}
+
+.input {
+  width: 100%;
+  padding-right: var(--space-8); /* lugar para el chevron, igual que Select */
+}
+
+/* Bandera (20px) + separación antes del texto. */
+.inputWithFlag {
+  padding-left: calc(var(--space-3) + 20px + var(--space-2));
+}
+
+.root > .flag {
+  position: absolute;
+  top: 50%;
+  left: var(--space-3);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.flag {
+  flex-shrink: 0;
+  width: 20px;
+  height: 14px;
+  border-radius: 2px;
+}
+
+.chevron {
+  position: absolute;
+  top: 50%;
+  right: var(--space-3);
+  width: 14px;
+  height: 14px;
+  color: var(--correo-blue);
+  transform: translateY(-50%);
+  transition: transform var(--transition-fast);
+  pointer-events: none;
+}
+
+.chevronOpen {
+  transform: translateY(-50%) rotate(180deg);
+}
+
+.listbox {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  z-index: var(--z-header);
+  width: 100%;
+  min-width: var(--dropdown-min-width);
+  max-height: 240px;
+  margin: 0;
+  padding: var(--dropdown-padding-y) 0;
+  overflow-y: auto;
+  list-style: none;
+  border-radius: var(--field-radius);
+  background-color: var(--surface-raised);
+  box-shadow: var(--dropdown-shadow);
+}
+
+.listboxUp {
+  top: auto;
+  bottom: calc(100% + var(--space-1));
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--dropdown-item-padding);
+  color: var(--text-primary);
+  font-size: var(--dropdown-item-font-size);
+  cursor: pointer;
+}
+
+.optionActive {
+  background-color: var(--surface-sunken);
+}
+
+.optionSelected {
+  font-weight: var(--font-weight-medium);
+}
+
+.optionText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty {
+  padding: var(--dropdown-item-padding);
+  color: var(--text-muted);
+  font-size: var(--dropdown-item-font-size);
+}

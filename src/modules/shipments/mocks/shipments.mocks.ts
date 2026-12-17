@@ -46,7 +46,7 @@ export interface Branch {
   readonly name: string
   readonly provinceCode: string
   readonly postalCode: string
-  /** Sólo las sucursales con asiento aduanero admiten internacional > 2 kg. */
+  /** D-42 (16/12/2026): el envío internacional solo se impone en sucursales con asiento aduanero. */
   readonly hasCustomsOffice: boolean
 }
 
@@ -66,9 +66,9 @@ export const BRANCHES: readonly Branch[] = [
 /**
  * Sucursales de una provincia, para poblar el select dependiente.
  *
- * `requireCustomsOffice`: regla de Origen internacional (doc funcional §7.2)
- * — con más de 2 kg declarados sólo se muestran sucursales con asiento
- * aduanero. El flujo nacional no pasa este parámetro (queda en `false`).
+ * `requireCustomsOffice`: regla de Origen internacional (D-42, 16/12/2026) — solo
+ * sucursales con asiento aduanero, pese lo que pese el envío. El flujo nacional
+ * no pasa este parámetro (queda en `false`).
  */
 export function branchesByProvince(
   provinceCode: string,

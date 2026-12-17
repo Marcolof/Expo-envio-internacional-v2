@@ -60,7 +60,6 @@ export function DestinatarioFields({ values, onChange, phoneCountryCodeOptions, 
         <Input
           id="recipient-phone"
           label="Número de teléfono"
-          hint="Ej.: 30 12345678"
           inputMode="tel"
           value={values.phone}
           {...validation?.('recipient-phone')}
@@ -80,7 +79,6 @@ export function DestinatarioFields({ values, onChange, phoneCountryCodeOptions, 
       <Input
         id="recipient-tax-id"
         label="Identificación tributaria del destinatario"
-        hint="Ingresá el número fiscal del destinatario"
         value={values.taxId}
         onChange={(event) => onChange('taxId', event.currentTarget.value)}
       />

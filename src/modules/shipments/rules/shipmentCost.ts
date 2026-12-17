@@ -30,11 +30,9 @@ const TARIFFS: Record<string, readonly (readonly [number, number])[]> = {
   'Pequeño Paquete': [[100, 5200], [500, 7500], [1000, 11800], [2000, 16900]],
   'EMS Documentación': [[100, 9800], [250, 12400], [500, 15600], [1000, 21300], [1500, 26900], [2000, 32500]],
   'Encomienda Internacional': [[1000, 18500], [3000, 29900], [5000, 41200], [10000, 68500], [15000, 93800], [20000, 118900]],
-  // EMS Paquetería: hasta 2 kg por tramo y después + $7.200 por cada kg adicional, hasta 20 kg.
-  'EMS Paquetería': [
-    [500, 24900], [1000, 31800], [1500, 38200], [2000, 44600],
-    ...Array.from({ length: 18 }, (_, i) => [(i + 3) * 1000, 44600 + (i + 1) * 7200] as const),
-  ],
+  // PM-09 (16/12/2026): EMS Paquetería reemplaza a Encomienda Internacional y toma sus tramos de ejemplo,
+  // para que los casos de Figma sigan en $93.800,00 (12 kg).
+  'EMS Paquetería': [[1000, 18500], [3000, 29900], [5000, 41200], [10000, 68500], [15000, 93800], [20000, 118900]],
 }
 
 /** Servicios que cobran por el mayor entre peso real y volumétrico (PAQ-04). */

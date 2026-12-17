@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import { ChatBubble } from '@/shared/layout/ChatBubble'
 import { Footer } from '@/shared/layout/Footer'
@@ -13,10 +14,12 @@ import styles from './AppShell.module.css'
  * Chrome visual sin navegación real.
  */
 export function AppShell() {
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false)
+
   return (
     <>
-      <Header />
-      <Sidebar isDrawerOpen={false} onCloseDrawer={() => undefined} />
+      <Header onOpenMenu={() => setIsDrawerOpen(true)} />
+      <Sidebar isDrawerOpen={isDrawerOpen} onCloseDrawer={() => setIsDrawerOpen(false)} />
 
       <div className={styles.shell}>
         <div className={styles.main}>

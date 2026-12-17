@@ -47,7 +47,9 @@
   padding: 0.25rem 0.375rem;
   font-size: 1.25rem;
   line-height: 1;
-  cursor: default;
+  border: none;
+  background: none;
+  cursor: pointer;
 }
 
 .togglerIcon {
