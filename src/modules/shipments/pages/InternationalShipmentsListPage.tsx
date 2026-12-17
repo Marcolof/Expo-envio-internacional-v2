@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { PageContainer } from '@/shared/layout/PageContainer'
 import { Button } from '@/shared/ui/Button'
-import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
 import { Modal } from '@/shared/ui/Modal'
 import { useToast } from '@/shared/ui/Toast'
 import internacionalIcon from '@/assets/icons/internacional.svg'
@@ -13,9 +12,7 @@ import { ShipmentDetailModal } from '../modals/ShipmentDetailModal'
 import {
   STATUS_LABELS,
   rowUsesZonos,
-  canDelete,
   canModify,
-  removeInternationalShipment,
   rowAction,
   useInternationalShipments,
 } from '../store/internationalShipments'
@@ -42,7 +39,8 @@ function CopyIcon() {
 }
 
 /**
- * Menú de tres puntos (HTML de la PM v2): Ver detalle, Modificar, Arrepentimiento y Eliminar.
+ * Menú de tres puntos: Ver detalle, Modificar y Arrepentimiento. Los envíos no se
+ * eliminan (definición del 17/12/2026): no hay opción «Eliminar».
  * D-29 (03/12/2026): «Arrepentimiento» abre su modal; solo envíos pagados (supuesto: la
  * devolución es del pago).
  */
@@ -51,13 +49,11 @@ function RowMenu({
   onDetail,
   onModify,
   onRepent,
-  onDelete,
 }: {
   readonly row: InternationalShipmentRow
   readonly onDetail: () => void
   readonly onModify: () => void
   readonly onRepent: () => void
-  readonly onDelete: () => void
 }) {
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null)
   const open = position !== null
@@ -124,7 +120,6 @@ function RowMenu({
             {item('Ver detalle', true, onDetail)}
             {item('Modificar', canModify(row), onModify, 'Solo sin pago, sin ID de Zonos y sin factura E.')}
             {item('Arrepentimiento', row.paid, onRepent, 'Solo envíos pagados.')}
-            {item('Eliminar', canDelete(row), onDelete, 'Solo envíos sin pago.')}
           </div>,
           document.body,
         )}
@@ -189,7 +184,6 @@ export function InternationalShipmentsListPage() {
   const rows = useInternationalShipments()
   const [labelModalOpen, setLabelModalOpen] = useState(false)
   useEffect(() => setFlowStep('MIS_ENVIOS'), [])
-  const [toDelete, setToDelete] = useState<InternationalShipmentRow | null>(null)
   // PM-26 (17/12/2026): «Ver detalle» abre el modal «Detalles del envío internacional».
   const [detailRow, setDetailRow] = useState<InternationalShipmentRow | null>(null)
   const [toRepent, setToRepent] = useState<InternationalShipmentRow | null>(null)
@@ -247,7 +241,6 @@ export function InternationalShipmentsListPage() {
                     onDetail={() => setDetailRow(row)}
                     onModify={() => navigate('/internacional')}
                     onRepent={() => setToRepent(row)}
-                    onDelete={() => setToDelete(row)}
                   />
                 </td>
                 <td>
@@ -355,18 +348,6 @@ export function InternationalShipmentsListPage() {
         </p>
       </Modal>
 
-      <ConfirmDialog
-        isOpen={toDelete !== null}
-        onClose={() => setToDelete(null)}
-        onConfirm={() => {
-          if (toDelete !== null) removeInternationalShipment(toDelete.id)
-          setToDelete(null)
-        }}
-        title="Eliminar envío"
-        description="¿Querés eliminar este envío? No se puede deshacer."
-        confirmLabel="Eliminar"
-        tone="danger"
-      />
     </PageContainer>
   )
 }

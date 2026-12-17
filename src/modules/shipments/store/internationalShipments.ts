@@ -261,10 +261,6 @@ export function updateInternationalShipment(id: string, patch: Partial<Omit<Inte
   commit(rows.map((row) => (row.id === id ? { ...row, ...patch } : row)))
 }
 
-export function removeInternationalShipment(id: string) {
-  commit(rows.filter((row) => row.id !== id))
-}
-
 export function useInternationalShipments(): readonly InternationalShipmentRow[] {
   return useSyncExternalStore(
     (listener) => {
@@ -284,13 +280,9 @@ export function rowAction(status: InternationalShipmentStatus): 'GESTIONAR' | 'C
   return status === 'LISTO' ? 'CREAR_ROTULO' : 'GESTIONAR'
 }
 
-/** HTML de la PM v2: Modificar sin pago, sin ID de Zonos y sin factura E; Eliminar solo sin pago. */
+/** Modificar solo sin pago, sin ID de Zonos y sin factura E. Los envíos no se eliminan. */
 export function canModify(row: InternationalShipmentRow): boolean {
   return !row.paid && row.zonosId === null && row.status !== 'PENDIENTE_FE'
-}
-
-export function canDelete(row: InternationalShipmentRow): boolean {
-  return !row.paid
 }
 
 /**
