@@ -8,7 +8,10 @@ import styles from './InternationalSummary.module.css'
 export interface SummaryRow {
   readonly label: string
   readonly value: string
-  /** Etiqueta arriba y valor abajo (Figma 11695:15612, resumen de Origen). */
+  /**
+   * Etiqueta arriba y valor abajo. Basta con marcar una fila: el bloque entero
+   * se apila para no mezclar formatos dentro de una sección.
+   */
   readonly stacked?: boolean
 }
 
@@ -47,6 +50,9 @@ interface SectionProps {
 }
 
 function Section({ title, open, onToggle, rows }: SectionProps) {
+  // Un formato por bloque: si algún dato del bloque va apilado (texto largo,
+  // como nombres o direcciones), todo el bloque va apilado.
+  const stackAll = rows?.some((row) => row.stacked) ?? false
   return (
     <button type="button" className={styles.section} onClick={onToggle} aria-expanded={open}>
       <span className={styles.sectionHeader}>
@@ -60,7 +66,7 @@ function Section({ title, open, onToggle, rows }: SectionProps) {
       {open && rows !== undefined && (
         <span className={styles.rows}>
           {rows.map((row) => (
-            <span key={row.label} className={cn(styles.row, row.stacked && styles.rowStacked)}>
+            <span key={row.label} className={cn(styles.row, stackAll && styles.rowStacked)}>
               <span className={styles.rowLabel}>{row.label}</span>
               <span className={styles.rowValue}>{row.value}</span>
             </span>
