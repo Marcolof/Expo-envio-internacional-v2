@@ -29,15 +29,20 @@ const DECLARACION_ROWS: readonly SummaryRow[] = [
 
 function Chevron({ open }: { readonly open: boolean }) {
   return (
+    // Lucide «chevron-down» (DS chevron-down / chevron-up, Figma 5679:34043): trazo 2, 20 px.
     <svg
       className={cn(styles.chevron, open && styles.chevronOpen)}
-      width="16"
-      height="16"
-      viewBox="0 0 16 16"
-      fill="currentColor"
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z" />
+      <path d="m6 9 6 6 6-6" />
     </svg>
   )
 }
