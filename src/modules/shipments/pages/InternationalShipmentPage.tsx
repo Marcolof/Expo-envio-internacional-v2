@@ -609,7 +609,8 @@ export function InternationalShipmentPage() {
           articles.length === 0 &&
             (articleKind === 'DOCUMENT' ? 'Tenés que agregar al menos un documento.' : 'Tenés que agregar al menos un artículo.'),
           // PM-01 (15/12/2026): el check de la Declaración de Exportación Simplificada Postal es solo con fines comerciales.
-          commercial && !declarationAccepted && 'Tenés que confirmar la declaración jurada.',
+          // D-52 (18/12/2026): texto igual a DEV QA.
+          commercial && !declarationAccepted && 'Debés aceptar la Declaración Jurada para continuar.',
           // PEI-294: artículos guardados antes del cambio, sin «Hecho en» (a confirmar).
           articleKind === 'ARTICLE' &&
             articles.some((article) => article.countryOfOrigin === '') &&
