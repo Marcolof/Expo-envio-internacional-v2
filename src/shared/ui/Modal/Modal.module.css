@@ -25,6 +25,12 @@
   box-shadow: var(--shadow-modal);
 }
 
+/* Brecha 1.12 (18/12/2026): el diálogo recibe el foco al abrir (accesibilidad), pero
+ * no es un control: sin el anillo de foco azul, como Figma y DEV. */
+.dialog:focus {
+  outline: none;
+}
+
 .sizeSm {
   max-width: var(--modal-width-sm);
 }

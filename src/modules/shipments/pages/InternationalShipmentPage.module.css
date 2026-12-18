@@ -302,6 +302,11 @@
   white-space: nowrap;
 }
 
+/* Figma 11739:25379: «Peso total declarado» en rojo al superar el límite. */
+.totalDanger {
+  color: var(--feedback-danger-text);
+}
+
 /* --- Figma 11695:15224 (estado inicial del paso Declaración) ------------- */
 
 .sectionTitleWithIcon {

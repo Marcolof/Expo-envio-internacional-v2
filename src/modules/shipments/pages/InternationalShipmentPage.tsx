@@ -115,6 +115,8 @@ interface DeclarationBlock {
   readonly message: string
   /** Texto debajo de «Siguiente» (Figma DEC-01 / DEC-06). */
   readonly actionHint?: string
+  /** FV v0.2: el CTA no se deshabilita; «Siguiente» queda activo y no avanza (Figma 11739:25379). */
+  readonly keepCtaEnabled?: boolean
 }
 
 /**
@@ -345,6 +347,7 @@ export function InternationalShipmentPage() {
   const totalArticles = articles.reduce((sum, article) => sum + article.quantity, 0)
   const totalValueUsd = articles.reduce((sum, article) => sum + articleTotalPriceUsd(article), 0)
   const totalWeightKg = articles.reduce((sum, article) => sum + articleTotalWeightKg(article), 0)
+  const overWeight = totalWeightKg > MAX_SHIPMENT_WEIGHT_KG
 
   /** D-42 (16/12/2026): en internacional solo se ofrecen sucursales con asiento aduanero, pese lo que pese. */
   const originBranchOptions = branchesByProvince(originProvinceCode, true)
@@ -579,10 +582,11 @@ export function InternationalShipmentPage() {
       }
     }
     // PM-25 (16/12/2026): sin límite de unidades por artículo, al menos por ahora.
+    // Figma 11739:25379 (brecha 1.17, 18/12/2026): texto de Figma y DEV, peso total en rojo, CTA activo.
     if (totalWeightKg > MAX_SHIPMENT_WEIGHT_KG) {
       return {
-        message: `El peso declarado supera el máximo de ${MAX_SHIPMENT_WEIGHT_KG} kg por bulto.`,
-        actionHint: 'Revisá el peso total.',
+        message: `Tus artículos declarados superan el límite de peso de ${MAX_SHIPMENT_WEIGHT_KG} kg. Ajustá los pesos ingresados para continuar.`,
+        keepCtaEnabled: true,
       }
     }
     return null
@@ -1028,8 +1032,8 @@ export function InternationalShipmentPage() {
                         </div>
                       )}
                       <div className={styles.totalRow}>
-                        <span className={styles.totalLabel}>Peso total declarado</span>
-                        <span className={styles.totalValue}>{formatWeightKg(totalWeightKg)}</span>
+                        <span className={cn(styles.totalLabel, overWeight && styles.totalDanger)}>Peso total declarado</span>
+                        <span className={cn(styles.totalValue, overWeight && styles.totalDanger)}>{formatWeightKg(totalWeightKg)}</span>
                       </div>
                       <div className={styles.totalRow}>
                         <span className={cn(styles.totalLabel, styles.totalLabelWithIcon)}>
@@ -1426,7 +1430,7 @@ export function InternationalShipmentPage() {
                 <Button
                   variant="primary"
                   size="step"
-                  disabled={step === 'DECLARACION' && declarationBlock !== null}
+                  disabled={step === 'DECLARACION' && declarationBlock !== null && !declarationBlock.keepCtaEnabled}
                   onClick={
                     step === 'DECLARACION'
                       ? handleNext

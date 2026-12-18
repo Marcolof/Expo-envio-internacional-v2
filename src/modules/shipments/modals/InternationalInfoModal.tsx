@@ -2,9 +2,6 @@ import { Button } from '@/shared/ui/Button'
 import { Modal } from '@/shared/ui/Modal'
 import styles from './InternationalInfoModal.module.css'
 
-/** D-37 (04/12/2026): pedido del cliente, texto literal. Solo sin fines comerciales (Figma 14469:65546); el modal con fines comerciales no lo lleva. */
-const SFC_LIMIT_NOTICE =
-  'Tené en cuenta que los envíos sin fines comerciales tienen un límite de USD 5.000 mensuales por remitente (Decreto 604/2026, art. 2); si lo superás, Aduana puede frenar el paquete.'
 
 export interface InternationalInfoModalProps {
   readonly isOpen: boolean
@@ -42,8 +39,7 @@ export function InternationalInfoModal({ isOpen, onClose, variant = 'default' }:
         Información a tener en cuenta
       </h2>
       <div className={styles.body}>
-        {/* D-37: límite de los envíos sin fines comerciales, solo en esa variante. */}
-        {variant === 'default' && <p className={styles.lead}>{SFC_LIMIT_NOTICE}</p>}
+        {/* D-53 (18/12/2026, brecha 1.21): sin el aviso del límite de USD 5.000 (D-37), como DEV. */}
         {variant === 'commercial' && (
           <>
             <p className={styles.lead}>
