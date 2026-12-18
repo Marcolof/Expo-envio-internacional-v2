@@ -742,7 +742,8 @@ export function InternationalShipmentPage() {
         [`${destinationStreet.trim()} ${destinationStreetNumber.trim()}`.trim(), ...destinationAddressLines.map((l) => l.trim())]
           .filter((l) => l !== '')
           .join(', ') || '-',
-      stacked: true,
+      // D-55 (18/12/2026, 5.13): Destino en filas, como DEV y Figma 5638:15690.
+      wrap: true,
     },
   ]
 

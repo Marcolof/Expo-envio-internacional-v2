@@ -13,6 +13,8 @@ export interface SummaryRow {
    * se apila para no mezclar formatos dentro de una sección.
    */
   readonly stacked?: boolean
+  /** Valor largo en la misma fila: ocupa el ancho libre, alineado a la derecha y con salto de línea (D-55). */
+  readonly wrap?: boolean
 }
 
 const EMPTY = '-'
@@ -73,7 +75,7 @@ function Section({ title, open, onToggle, rows }: SectionProps) {
           {rows.map((row) => (
             <span key={row.label} className={cn(styles.row, stackAll && styles.rowStacked)}>
               <span className={styles.rowLabel}>{row.label}</span>
-              <span className={styles.rowValue}>{row.value}</span>
+              <span className={cn(styles.rowValue, row.wrap && !stackAll && styles.rowValueWrap)}>{row.value}</span>
             </span>
           ))}
         </span>

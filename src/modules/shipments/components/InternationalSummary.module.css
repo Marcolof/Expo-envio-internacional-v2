@@ -107,6 +107,17 @@
   white-space: nowrap;
 }
 
+.rowValueWrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+  text-align: right;
+}
+
+.rowLabel:has(+ .rowValueWrap) {
+  flex: 0 0 auto;
+}
+
 .rowStacked {
   flex-direction: column;
   align-items: flex-start;
