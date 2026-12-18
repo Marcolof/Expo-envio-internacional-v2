@@ -45,14 +45,20 @@ import type { ArticleKind, DeclaredArticle } from '../types/article.types'
 import { POSTAL_SERVICE_DELIVERY_TIMES, POSTAL_SERVICE_LABELS } from '../types/shipment.types'
 import type { InternationalService } from '../types/shipment.types'
 import {
-  FREQUENT_MEASURE_OPTIONS,
-  FREQUENT_MEASURES,
   PHONE_COUNTRY_CODES,
   PROVINCE_OPTIONS,
   SAVED_ORIGIN_ADDRESSES,
   branchesByProvince,
 } from '../mocks/shipments.mocks'
 import fileTextIcon from '@/assets/icons/file-text-muted.svg'
+
+/** Brecha 5.5 (18/12/2026): «Hasta X kg» al final de cada servicio, como Figma 16077:36396 y DEV. */
+const SERVICE_MAX_WEIGHT_TEXT: Record<InternationalService, string> = {
+  EMS_PAQUETERIA: 'Hasta 20kg.',
+  ENCOMIENDA_INTERNACIONAL: 'Hasta 20kg.',
+  PEQUENO_PAQUETE: 'Hasta 2kg.',
+  EMS_DOCUMENTACION: 'Hasta 2kg.',
+}
 import packageOpenIcon from '@/assets/icons/package-open.svg'
 import layout from './NewShipmentPage.module.css'
 import formLayout from '../forms/ShipmentForm.module.css'
@@ -285,7 +291,6 @@ export function InternationalShipmentPage() {
   /** PM-16: artículo que se está editando (null = el modal agrega uno nuevo). */
   const [editingArticle, setEditingArticle] = useState<DeclaredArticle | null>(null)
 
-  const [frequentMeasureId, setFrequentMeasureId] = useState('-1')
   const [lengthCm, setLengthCm] = useState('')
   const [widthCm, setWidthCm] = useState('')
   const [heightCm, setHeightCm] = useState('')
@@ -517,7 +522,6 @@ export function InternationalShipmentPage() {
     setArticles([])
     setDeclarationAccepted(false)
     setZonosContentConfirmed(false)
-    setFrequentMeasureId('-1')
     setLengthCm('')
     setWidthCm('')
     setHeightCm('')
@@ -607,7 +611,7 @@ export function InternationalShipmentPage() {
             (documentsOnly
               ? // Texto pendiente de confirmar: DEV QA solo mostró el error de la casilla de Zonos.
                 'Tenés que confirmar que el envío contiene solo documentos.'
-              : 'Tenés que confirmar que vas a declarar el contenido en Zonos.'),
+              : 'Debés confirmar que declararás el contenido en Zonos para continuar.' /* D-54 (18/12/2026, 1.31): texto de DEV. */),
         ]
       : [
           articles.length === 0 &&
@@ -657,10 +661,10 @@ export function InternationalShipmentPage() {
       destinatario.phoneCountryCode === '-1' && chooseText('el código de país del teléfono'),
       emailValue !== '' && !EMAIL_FORMAT.test(emailValue) && 'Revisá el correo electrónico: el formato no es válido.',
       selectedService === null && chooseText('un servicio postal'),
-      // D-23 (02/12/2026): sin aceptar la representación ante Aduana no se puede guardar.
+      // D-23 (02/12/2026): sin aceptar la casilla no se puede guardar. D-54 (18/12/2026, 5.10): texto de DEV.
       featureFlags.CUSTOMS_REPRESENTATION &&
         !customsRepresentation &&
-        'Aceptá la representación ante Aduana para continuar.',
+        'Debés aceptar que Correo Argentino realice todos los pasos del servicio de entrega para continuar.',
     ],
   )
 
@@ -829,16 +833,6 @@ export function InternationalShipmentPage() {
 
   const handleAcceptDeclaration = (checked: boolean) => {
     setDeclarationAccepted(checked)
-  }
-
-  const handleFrequentMeasureChange = (id: string) => {
-    setFrequentMeasureId(id)
-    const measure = FREQUENT_MEASURES.find((item) => item.id === id)
-    if (measure !== undefined) {
-      setLengthCm(String(measure.lengthCm))
-      setWidthCm(String(measure.widthCm))
-      setHeightCm(String(measure.heightCm))
-    }
   }
 
   /** Avanza de Declaración a Paquete. Requiere país, categoría, al menos un
@@ -1097,15 +1091,8 @@ export function InternationalShipmentPage() {
               <section className={cn(styles.section, styles.narrowSection)}>
                 <h4 className={styles.sectionTitle}>Medidas del paquete (cm)</h4>
 
-                <div className={styles.fields}>
-                  <Select
-                    id="package-frequent-measure"
-                    label="Medidas frecuentes"
-                    options={FREQUENT_MEASURE_OPTIONS}
-                    value={frequentMeasureId}
-                    onChange={(event) => handleFrequentMeasureChange(event.currentTarget.value)}
-                  />
-
+                <div className={cn(styles.fields, styles.packageFields)}>
+                  {/* D-54 (18/12/2026, 3.2): sin «Medidas frecuentes» ni «Guardar medida», como Figma y DEV. */}
                   <div className={formLayout.measuresRow}>
                     <Input
                       id="package-length"
@@ -1133,23 +1120,6 @@ export function InternationalShipmentPage() {
                     />
                   </div>
 
-                  <button
-                    type="button"
-                    className={cn(formLayout.saveMeasure, styles.saveMeasureRight)}
-                    onClick={() => undefined}
-                  >
-                    Guardar medida
-                  </button>
-
-                  {!contentInZonos && (
-                    <div className={styles.totals}>
-                      <div className={styles.totalRow}>
-                        <span className={styles.totalLabel}>Peso total de artículos/documentos declarados</span>
-                        <span className={styles.totalValue}>{formatWeightKg(totalWeightKg)}</span>
-                      </div>
-                    </div>
-                  )}
-
                   <Input
                     id="package-weight"
                     label="Peso del paquete (kg)"
@@ -1160,7 +1130,7 @@ export function InternationalShipmentPage() {
                     onChange={(event) => setPackageWeightKg(limitWeightDecimals(event.currentTarget.value))}
                   />
 
-                  <div className={styles.totalRow}>
+                  <div className={cn(styles.totalRow, styles.maxWeightRow)}>
                     <span className={cn(styles.totalLabel, styles.totalLabelWithIcon, styles.smallText)}>
                       <InfoIcon />
                       Peso máximo (tener en cuenta el peso del embalaje)
@@ -1169,6 +1139,16 @@ export function InternationalShipmentPage() {
                       {formatWeightLimitKg(PACKAGE_MAX_WEIGHT_KG)}
                     </span>
                   </div>
+
+                  {/* 3.4: orden de Figma 11695:15272: peso del paquete → peso máximo → peso total. */}
+                  {!contentInZonos && (
+                    <div className={styles.totals}>
+                      <div className={styles.totalRow}>
+                        <span className={styles.totalLabel}>Peso total de artículos/documentos declarados</span>
+                        <span className={styles.totalValue}>{formatWeightKg(totalWeightKg)}</span>
+                      </div>
+                    </div>
+                  )}
 
                   <ErrorBox errors={packageForm.errors} />
                 </div>
@@ -1337,7 +1317,7 @@ export function InternationalShipmentPage() {
                         name="postal-service"
                         value={service}
                         label={POSTAL_SERVICE_LABELS[service]}
-                        description={POSTAL_SERVICE_DELIVERY_TIMES[service]}
+                        description={`${POSTAL_SERVICE_DELIVERY_TIMES[service]} ${SERVICE_MAX_WEIGHT_TEXT[service]}`}
                         disabled={disabledReason !== null}
                         disabledReason={disabledReason ?? undefined}
                         selected={selectedService === service}
@@ -1351,8 +1331,7 @@ export function InternationalShipmentPage() {
                   <section className={cn(styles.section, styles.narrowSection)}>
                     <Checkbox
                       id="customs-representation"
-                      label={<strong>Representación ante Aduana</strong>}
-                      description="Acepto que Correo Argentino me represente ante Aduana para la gestión de este envío."
+                      label="Acepto que Correo Argentino realice todos los pasos correspondientes para brindar el servicio de entrega de este envío."
                       checked={customsRepresentation}
                       onChange={setCustomsRepresentation}
                     />

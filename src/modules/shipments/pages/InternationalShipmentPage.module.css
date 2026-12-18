@@ -119,11 +119,6 @@
  * espacio contra esa fila es chico (8px, Figma 7169:15448) — mucho menor que
  * el gap de `--space-8` que `.fields` aplica parejo entre TODOS sus hijos.
  * Se corrige sólo acá con un margen negativo, sin tocar ese gap general. */
-.saveMeasureRight {
-  align-self: flex-end;
-  margin-top: calc(var(--space-2) - var(--space-8));
-}
-
 /*
  * Paso Origen (Figma 5470:15275): campos a la izquierda, mapa de la sucursal
  * a la derecha, misma fila. `align-items: stretch` (por defecto en grid) hace
@@ -207,6 +202,15 @@
   flex-direction: column;
   gap: var(--space-8);
   width: 100%;
+}
+
+/* Paquete (Figma 11695:15272): medidas → peso a 24 px; el peso máximo queda pegado a la ayuda del peso. */
+.packageFields {
+  gap: var(--space-6);
+}
+
+.packageFields > .maxWeightRow {
+  margin-top: calc(var(--space-3) - var(--space-6));
 }
 
 /* Texto guía (16px medium). */
