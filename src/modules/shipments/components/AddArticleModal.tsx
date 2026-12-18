@@ -43,6 +43,11 @@ export interface AddArticleModalProps {
   readonly editing?: DeclaredArticle | null
 }
 
+/** D-56: texto de ayuda de «Descripción del artículo» en el paso 2, con el aviso de responsabilidad. */
+const DESCRIPTION_HINT =
+  'Describí el artículo con detalle (hasta 100 caracteres). Quien envía es responsable de que la descripción coincida con la posición arancelaria.'
+const DESCRIPTION_MAX_LENGTH = 100
+
 const RESPONSIBILITY_NOTICE =
   'La clasificación obtenida es únicamente orientativa. El expedidor es responsable de verificar y declarar la posición arancelaria para el correcto tratamiento del envío. Correo Argentino y VUCE no responden por errores en la posición arancelaria declarada.'
 
@@ -97,7 +102,10 @@ export function AddArticleModal({
   /** PM-16: posición arancelaria del artículo que se edita, mientras no se elija otra. */
   const [keptCode, setKeptCode] = useState<string | null>(null)
   const [step, setStep] = useState<1 | 2>(1)
-  /** Descripción del formulario simple (sin fines comerciales). */
+  /**
+   * Descripción del artículo: es el nombre que se ve en la tarjeta, el resumen y los envíos.
+   * Con fines comerciales se pide en el paso 2, después de la posición arancelaria (D-56, 18/12/2026).
+   */
   const [description, setDescription] = useState('')
 
   // Paso 1
@@ -244,12 +252,13 @@ export function AddArticleModal({
   const price = toNumber(unitPrice)
   const weight = toNumber(unitWeight)
   const originOk = !asksOrigin || countryOfOrigin !== ''
-  const canAdd = qty !== null && Number.isInteger(qty) && price !== null && weight !== null && originOk
+  const canAdd =
+    description.trim() !== '' && qty !== null && Number.isInteger(qty) && price !== null && weight !== null && originOk
   // Regla FV v0.2: formulario corto (Figma: «Agregar» deshabilitado hasta completar, FV-06);
   // al salir de un campo vacío se muestra su texto de soporte.
   const articleForm = useFormValidation({
-    description:
-      simple && description.trim() === '' ? enterText(`la ${text.descriptionLabel.toLowerCase()}`) : null,
+    // D-56: obligatoria también con fines comerciales.
+    description: description.trim() === '' ? enterText(`la ${text.descriptionLabel.toLowerCase()}`) : null,
     quantity: qty === null || !Number.isInteger(qty) ? enterText('la cantidad') : null,
     // PM-15 (16/12/2026): también para documentos, el valor declarado tiene que ser mayor a 0.
     unitPrice:
@@ -277,7 +286,7 @@ export function AddArticleModal({
     manualForm.reset()
   }
 
-  const canAddSimple = canAdd && description.trim() !== ''
+  const canAddSimple = canAdd
 
   const handleAddSimple = () => {
     if (!canAddSimple) return
@@ -386,7 +395,7 @@ export function AddArticleModal({
     if (manual) {
       if (!manualValid) return
       onSubmit({
-        description: typedDescription.trim() !== '' ? typedDescription.trim() : manualCode,
+        description: description.trim(),
         harmonizedCode: manualCode,
         quantity: qty,
         unitPriceUsd: price,
@@ -398,7 +407,7 @@ export function AddArticleModal({
     }
     if (usingKept && keptCode !== null) {
       onSubmit({
-        description: typedDescription.trim() !== '' ? typedDescription.trim() : keptCode,
+        description: description.trim(),
         harmonizedCode: keptCode,
         quantity: qty,
         unitPriceUsd: price,
@@ -410,7 +419,7 @@ export function AddArticleModal({
     }
     if (selectedLeaf === null || chosen === null) return
     onSubmit({
-      description: typedDescription.trim() !== '' ? typedDescription.trim() : chosen.title,
+      description: description.trim(),
       harmonizedCode: selectedLeaf.code,
       quantity: qty,
       unitPriceUsd: price,
@@ -560,6 +569,18 @@ export function AddArticleModal({
             <p className={styles.sectionTitle}>Datos del artículo</p>
 
             <div className={styles.fields}>
+              {/* D-56 (18/12/2026): nombre del artículo, obligatorio; el nombre VUCE tiene formatos poco legibles. */}
+              <Input
+                id="article-name"
+                label={text.descriptionLabel}
+                placeholder="Ej.: Remera de algodón para hombre, talle M"
+                hint={DESCRIPTION_HINT}
+                maxLength={DESCRIPTION_MAX_LENGTH}
+                value={description}
+                autoComplete="off"
+                {...articleForm.field('description')}
+                onChange={(event) => setDescription(event.currentTarget.value)}
+              />
               <Input
                 id="article-quantity"
                 label="Cantidad"
