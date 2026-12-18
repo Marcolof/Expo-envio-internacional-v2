@@ -102,6 +102,12 @@ const COMMERCIAL_CATEGORIES: readonly SelectOption[] = [{ value: COMMERCIAL_CATE
 
 /** DEC-01 (16096:39520) — PENDIENTE: regla a confirmar con la PM. */
 
+/**
+ * Dirección de la cuenta para el resumen de Origen (Figma 11695:16283). La maqueta no
+ * guarda domicilio en el usuario: es un dato de ejemplo.
+ */
+const ACCOUNT_ADDRESS = 'Cuenca 4567, San Martín, Buenos Aires'
+
 /** DEC-04 (16096:40314): duración simulada de la consulta a ARCA. */
 const ARCA_VALIDATION_MS = 1200
 
@@ -706,20 +712,16 @@ export function InternationalShipmentPage() {
 
   const senderAddressLabel = SAVED_ORIGIN_ADDRESSES.find((o) => o.value === originRemitenteId)?.label
   const returnAddressLabel = SAVED_ORIGIN_ADDRESSES.find((o) => o.value === originReturnId)?.label
-  const originBranchLabel = originBranchOptions.find((o) => o.value === originBranchCode)?.label
   const summaryOriginRows = [
     {
       label: 'Nombre y apellido / Razón social',
       value: userFullName(user),
       stacked: true,
     },
+    // Figma 11695:16283 (18/12/2026): Nombre, Dirección de la cuenta, Remitente y Devolución.
+    { label: 'Dirección', value: ACCOUNT_ADDRESS, stacked: true },
     { label: 'Remitente', value: senderAddressLabel ?? '-', stacked: true },
     { label: 'Devolución', value: returnAddressLabel ?? '-', stacked: true },
-    {
-      label: 'Sucursal de imposición',
-      value: originBranchLabel ?? '-',
-      stacked: true,
-    },
   ]
 
   const summaryDestinationRows = [
@@ -1221,6 +1223,7 @@ export function InternationalShipmentPage() {
 
                         <Checkbox
                           id="origin-save-branch"
+                          className={styles.originCheckbox}
                           label="Utilizar esta sucursal para próximos envíos internacionales."
                           checked={saveOriginBranch}
                           onChange={setSaveOriginBranch}
@@ -1237,7 +1240,7 @@ export function InternationalShipmentPage() {
                     <div className={styles.fields}>
                       <div className={styles.originSubsection}>
                         <h4 className={styles.originSubsectionTitle}>Remitente</h4>
-                        <p className={styles.hint}>
+                        <p className={styles.originHint}>
                           Si no encuentran al destinatario o no pueden entregar el paquete, lo enviamos a este
                           domicilio.
                         </p>
@@ -1254,7 +1257,7 @@ export function InternationalShipmentPage() {
                       {/* PM-06 (17/12/2026): «Devolución», como en Direcciones (MIC-009). */}
                       <div className={styles.originSubsection}>
                         <h4 className={styles.originSubsectionTitle}>Devolución</h4>
-                        <p className={styles.hint}>Para productos ya entregados que el cliente devuelve.</p>
+                        <p className={styles.originHint}>Para productos ya entregados que el cliente devuelve.</p>
                         <Select
                           id="origin-devolucion"
                           label="Domicilio de devolución"
