@@ -921,28 +921,29 @@ export function InternationalShipmentPage() {
                   <h4 className={styles.sectionTitle}>Declaración jurada de contenido</h4>
 
                   <div className={styles.fields}>
-                    <Switch
-                      id="commercial-purpose"
-                      label="Envío con fines comerciales"
-                      checked={commercial || validatingCuit}
-                      onChange={handleCommercialChange}
-                      labelPosition="top"
-                      stateText={{ on: 'Sí', off: 'No' }}
-                    />
+                    {/* Figma 11695:15109 y DEV: switch y link «Información a tener en cuenta» juntos (16 px). */}
+                    <div className={styles.commercialBlock}>
+                      <Switch
+                        id="commercial-purpose"
+                        label="Envío con fines comerciales"
+                        checked={commercial || validatingCuit}
+                        onChange={handleCommercialChange}
+                        labelPosition="top"
+                        stateText={{ on: 'Sí', off: 'No' }}
+                      />
 
-                    {validatingCuit && (
-                      <p className={styles.validating} role="status">
-                        <span className={styles.spinner} aria-hidden="true" />
-                        Validando CUIT en ARCA…
-                      </p>
-                    )}
+                      {validatingCuit && (
+                        <p className={styles.validating} role="status">
+                          <span className={styles.spinner} aria-hidden="true" />
+                          Validando CUIT en ARCA…
+                        </p>
+                      )}
 
-                    <button type="button" className={styles.infoLink} onClick={() => (commercial ? setCommercialInfoOpen(true) : setInfoModalOpen(true))}>
-                      Información a tener en cuenta
-                      <ChevronRightIcon />
-                    </button>
-
-
+                      <button type="button" className={styles.infoLink} onClick={() => (commercial ? setCommercialInfoOpen(true) : setInfoModalOpen(true))}>
+                        Información a tener en cuenta
+                        <ChevronRightIcon />
+                      </button>
+                    </div>
 
                     <p className={styles.hint}>Detallá la categoría del envío y el contenido del paquete.</p>
 

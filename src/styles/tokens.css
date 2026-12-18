@@ -161,6 +161,9 @@
   --text-subtle: var(--grey-650);
   --text-disabled: var(--grey-600);
   --text-link: var(--correo-blue);
+  /* Figma «Text/Link/link text acent» (#2562EA): link de acción con chevron,
+   * p. ej. «Información a tener en cuenta». Igual en DEV (QA 18/12/2026). */
+  --text-link-accent: #2562ea;
   --text-on-brand: var(--correo-blue);
   --text-inverse: var(--white);
 

@@ -315,6 +315,18 @@
   color: var(--text-primary);
 }
 
+/* Switch de fines comerciales + link (Figma 11695:15109, DEV QA 18/12): 16 px entre
+ * ambos y ~12 px hasta «Detallá la categoría…» (el gap de .fields es 32). */
+.commercialBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.commercialBlock + .hint {
+  margin-top: calc(-1 * var(--space-5));
+}
+
 .infoLink {
   display: inline-flex;
   align-items: center;
@@ -323,8 +335,10 @@
   padding: 0;
   border: none;
   background: none;
-  color: var(--text-link);
-  font-size: var(--font-size-sm);
+  /* Figma 11695:15109 y DEV: «texto regular/medium» 16, «link text acent». */
+  color: var(--text-link-accent);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
   cursor: pointer;
 }
 
