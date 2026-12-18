@@ -21,8 +21,10 @@ export interface SelectProps extends NativeSelectProps {
   readonly tooltip?: string
   readonly className?: string
   /**
-   * Texto de la opción vacía. El original usa `"-"` con value `"-1"`.
-   * Pasar `null` si el select no debe ofrecer opción vacía.
+   * Texto de la opción vacía. Por defecto `''`: el select vacío no muestra
+   * nada y el label hace de placeholder (Figma v2.0, brecha 1.3). Un texto
+   * con significado propio (p. ej. «Todos» en los filtros) se muestra como
+   * valor y deja el label arriba. Pasar `null` si no hay opción vacía.
    */
   readonly placeholderOption?: string | null
   readonly placeholderOptionValue?: string
@@ -31,10 +33,9 @@ export interface SelectProps extends NativeSelectProps {
 /**
  * Desplegable con label flotante.
  *
- * A diferencia del `Input`, el label de un `<select>` está SIEMPRE arriba: el
- * control muestra una opción desde el principio, así que no existe el estado
- * "vacío" que en un input mantiene el label centrado. Es el mismo criterio del
- * CSS original (`.form-floating > .form-select ~ label`).
+ * Mismo comportamiento que el `Input` (Figma v2.0): sin valor, el label
+ * descansa centrado como placeholder; sube al enfocar o al elegir una opción.
+ * La opción vacía queda oculta en la lista: no se puede volver a elegir «nada».
  */
 export function Select({
   id,
@@ -45,7 +46,7 @@ export function Select({
   invalid = false,
   tooltip,
   className,
-  placeholderOption = '-',
+  placeholderOption = '',
   placeholderOptionValue = '-1',
   onFocus,
   onBlur,
@@ -56,6 +57,13 @@ export function Select({
   const showInvalid = hasError || invalid
   const hasHint = hint !== undefined && hint !== ''
 
+  const rawValue = rest.value ?? rest.defaultValue
+  const currentValue = rawValue === undefined || rawValue === null ? '' : String(rawValue)
+  const isEmpty = currentValue === '' || currentValue === placeholderOptionValue
+  const blankPlaceholder = placeholderOption === ''
+  /* El label baja sólo si el select está vacío Y la opción vacía no tiene texto. */
+  const floatLabel = isFocused || !isEmpty || !blankPlaceholder
+
   return (
     <Field
       id={id}
@@ -63,7 +71,7 @@ export function Select({
       error={error}
       hint={hint}
       className={className}
-      floatLabel
+      floatLabel={floatLabel}
       labelActive={isFocused}
     >
       <select
@@ -87,7 +95,9 @@ export function Select({
         {...rest}
       >
         {placeholderOption !== null && (
-          <option value={placeholderOptionValue}>{placeholderOption}</option>
+          <option value={placeholderOptionValue} hidden={blankPlaceholder}>
+            {placeholderOption}
+          </option>
         )}
         {options.map((option) => (
           <option key={option.value} value={option.value} disabled={option.disabled}>

@@ -33,7 +33,7 @@ import type { InternationalStep } from '../components/InternationalStepper'
 import { AddArticleModal } from '../components/AddArticleModal'
 import { InternationalInfoModal } from '../modals/InternationalInfoModal'
 import { addInternationalShipment } from '../store/internationalShipments'
-import { COUNTRY_SHIPPING_INFO, UNAVAILABLE_COUNTRIES, countryUsesZonos } from '../data/countryShipping'
+import { COUNTRY_SHIPPING_INFO, UNAVAILABLE_COUNTRIES, countryUsesZonos, rangeFormLabel, rangeSummaryLabel } from '../data/countryShipping'
 import { ArticleAccordionItem } from '../components/ArticleAccordionItem'
 import { DestinatarioFields } from '../components/DestinatarioFields'
 import type { DestinatarioValues } from '../components/DestinatarioFields'
@@ -660,7 +660,7 @@ export function InternationalShipmentPage() {
 
   const summaryDeclarationRows = [
     { label: 'País', value: country === '-1' ? '-' : destinationCountryLabel },
-    { label: 'Rango geográfico', value: countryInfo?.range ?? '-' },
+    { label: 'Rango geográfico', value: countryInfo === undefined ? '-' : rangeSummaryLabel(countryInfo.range) },
     { label: 'Categoría de envío', value: categoryLabel },
     // D-38 y PM-20 (16/12/2026): con el contenido declarado en Zonos no hay artículos para resumir;
     // en todos lados se muestra «Se declara en Zonos» (DEV todavía muestra 0 / USD 0,00 / 0,000 kg).
@@ -909,7 +909,7 @@ export function InternationalShipmentPage() {
                   />
                   {countryInfo !== undefined && (
                     <p className={cn(styles.rangeLine, countryUnavailable && styles.rangeLineError)}>
-                      Rango geográfico: <strong>{countryInfo.range}</strong>
+                      Rango geográfico: {rangeFormLabel(countryInfo.range)}
                     </p>
                   )}
                 </section>

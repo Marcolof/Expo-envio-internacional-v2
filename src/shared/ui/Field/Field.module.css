@@ -45,8 +45,11 @@
 }
 
 /* Estado flotado. Se aplica por CSS (input con valor / foco) o por clase
- * (`.labelFloated`) cuando el control no puede tener placeholder — el select. */
-.control:not(:placeholder-shown) + .label,
+ * (`.labelFloated`) cuando el control no puede tener placeholder — el select.
+ * `:placeholder-shown` sólo existe en input/textarea: en un <select> el
+ * `:not(...)` siempre da verdadero y dejaba el label arriba con el campo vacío. */
+input.control:not(:placeholder-shown) + .label,
+textarea.control:not(:placeholder-shown) + .label,
 .control:focus + .label,
 .labelFloated {
   top: 10px;
@@ -59,7 +62,8 @@
 
 /* Con valor pero sin foco el label vuelve al gris: sólo se pinta de azul
  * mientras el campo está activo. */
-.control:not(:focus):not(:placeholder-shown) + .label {
+input.control:not(:focus):not(:placeholder-shown) + .label,
+textarea.control:not(:focus):not(:placeholder-shown) + .label {
   color: var(--field-label-color);
 }
 

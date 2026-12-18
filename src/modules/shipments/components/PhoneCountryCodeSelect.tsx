@@ -110,7 +110,8 @@ export function PhoneCountryCodeSelect({ id, label, options, value, onChange, cl
   }, [open])
 
   return (
-    <Field id={id} label={label} className={className} floatLabel labelActive={open}>
+    // Sin código elegido y cerrado, el label hace de placeholder (Figma v2.0, brecha 1.3).
+    <Field id={id} label={label} className={className} floatLabel={open || selected !== undefined} labelActive={open}>
       <div ref={rootRef} className={styles.root}>
         <button
           type="button"
@@ -126,7 +127,7 @@ export function PhoneCountryCodeSelect({ id, label, options, value, onChange, cl
               {selected.dialCode}
             </span>
           ) : (
-            <span className={styles.placeholder}>-</span>
+            <span className={styles.placeholder} />
           )}
         </button>
 

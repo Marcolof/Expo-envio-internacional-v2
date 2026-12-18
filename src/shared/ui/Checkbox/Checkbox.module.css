@@ -14,7 +14,8 @@
   width: 1rem;
   height: 1rem;
   margin: 0;
-  margin-top: 0.2rem;
+  /* Centra el control con la primera línea del texto (altura de línea del .label). */
+  margin-top: calc((var(--font-size-sm) * var(--line-height-snug) - 1rem) / 2);
   border: var(--border-width-thin) solid var(--border-default);
   background-color: var(--field-bg);
   cursor: pointer;

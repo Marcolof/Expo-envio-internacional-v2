@@ -337,16 +337,11 @@
 .rangeLine {
   /* Compensa el gap de la sección: queda a ~8 px del select, como en Figma. */
   margin: calc(-1 * var(--space-3)) 0 0;
-  /* Figma 11695:15106 (Helper del Select): «Rango geográfico:» Regular 14 en
-   * Text/Headers/color-text-secondary y el rango en Medium 14, negro. */
+  /* Brecha 1.4 (18/12/2026): manda WEB DEV. Toda la línea en Regular 14, gris
+   * secundario; el rango ya no va en Medium negro (antes Figma 11695:15106). */
   color: var(--text-body-secondary);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-regular);
-}
-
-.rangeLine strong {
-  color: var(--text-primary);
-  font-weight: var(--font-weight-medium);
 }
 
 .rangeLineError {

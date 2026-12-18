@@ -87,7 +87,8 @@ export function CountryCombobox({ id, label, value, onChange, error, onBlur, hin
   }
 
   return (
-    <Field id={id} label={label} error={error} hint={hint} floatLabel labelActive={open}>
+    // Sin país elegido y cerrado, el label hace de placeholder (Figma v2.0, brecha 1.3).
+    <Field id={id} label={label} error={error} hint={hint} floatLabel={open || value !== ''} labelActive={open}>
       <div ref={rootRef} className={styles.root}>
         {showFlag && <CountryFlag code={value} className={styles.flag} />}
         <input

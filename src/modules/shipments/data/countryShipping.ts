@@ -11,6 +11,19 @@
 
 export type GeographicRange = 'País limítrofe' | 'Países de Europa' | 'Países del resto del mundo'
 
+/**
+ * Texto visible del rango. Brecha 1.4 (18/12/2026): para limítrofes manda WEB DEV (QA):
+ * «Limítrofes» debajo del select y «Países Limítrofes» en el resumen. Los demás rangos
+ * se muestran con su nombre.
+ */
+export function rangeFormLabel(range: GeographicRange): string {
+  return range === 'País limítrofe' ? 'Limítrofes' : range
+}
+
+export function rangeSummaryLabel(range: GeographicRange): string {
+  return range === 'País limítrofe' ? 'Países Limítrofes' : range
+}
+
 export interface CountryShippingInfo {
   readonly range: GeographicRange
   /**
