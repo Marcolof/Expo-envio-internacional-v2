@@ -2,6 +2,9 @@ import circleMinusIcon from '@/assets/icons/circle-minus.svg'
 import circlePlusIcon from '@/assets/icons/circle-plus.svg'
 import type { FieldValidationState } from '@/shared/forms/useFormValidation'
 import { Input } from '@/shared/ui/Input'
+import { Select } from '@/shared/ui/Select'
+import { destinationCities, destinationRegions } from '../data/destinationRegions'
+import { CityCombobox } from './CityCombobox'
 import styles from './DestinoFields.module.css'
 
 /**
@@ -20,6 +23,11 @@ export interface DestinoFieldsProps {
   readonly onOrderNumberChange?: (value: string) => void
   /** País elegido en Declaración: no editable acá (doc funcional §8.4). */
   readonly destinationCountryLabel: string
+  /** Código ISO del país de destino: define las provincias y ciudades (D-57). */
+  readonly destinationCountryCode: string
+  /** «Otros»: la ciudad se escribe a mano (D-57). */
+  readonly cityOther: boolean
+  readonly onCityOtherChange: (other: boolean) => void
   readonly province: string
   readonly onProvinceChange: (value: string) => void
   readonly city: string
@@ -37,7 +45,7 @@ export interface DestinoFieldsProps {
   readonly onRemoveAddressLine: (index: number) => void
   /** Regla FV v0.2: texto de soporte y `onBlur` de los obligatorios. */
   readonly validation?: (
-    id: 'destination-city' | 'destination-postal-code' | 'destination-street' | 'destination-street-number',
+    id: 'destination-province' | 'destination-city' | 'destination-postal-code' | 'destination-street' | 'destination-street-number',
   ) => FieldValidationState
 }
 
@@ -49,6 +57,9 @@ export interface DestinoFieldsProps {
  */
 export function DestinoFields({
   destinationCountryLabel,
+  destinationCountryCode,
+  cityOther,
+  onCityOtherChange,
   province,
   onProvinceChange,
   city,
@@ -66,6 +77,8 @@ export function DestinoFields({
   validation,
 }: DestinoFieldsProps) {
   const canAddAddressLine = addressLines.length < MAX_EXTRA_ADDRESS_LINES
+  const regions = destinationRegions(destinationCountryCode)
+  const cities = destinationCities(destinationCountryCode, province)
 
   return (
     <div className={styles.fields}>
@@ -82,20 +95,32 @@ export function DestinoFields({
         readOnly
       />
 
-      <Input
+      {/* D-57 (18/12/2026, brecha 5.11): como DEV. Provincia / estado es un select; Ciudad se
+          habilita al elegirla y busca en las ciudades de esa provincia, con «Otros» para escribirla. */}
+      <Select
         id="destination-province"
-        label="Provincia/ estado"
-        value={province}
-        onChange={(event) => onProvinceChange(event.currentTarget.value)}
+        label="Provincia / estado"
+        options={regions.map((r) => ({ value: r.name, label: r.name }))}
+        value={province === '' ? '-1' : province}
+        {...validation?.('destination-province')}
+        onChange={(event) => {
+          onProvinceChange(event.currentTarget.value)
+          // Al cambiar la provincia, Ciudad se vacía (como DEV).
+          onCityChange('')
+          onCityOtherChange(false)
+        }}
       />
 
       <div className={styles.row}>
-        <Input
+        <CityCombobox
           id="destination-city"
-          label="Ciudad"
+          cities={cities}
+          disabled={province === ''}
           value={city}
+          onChange={onCityChange}
+          other={cityOther}
+          onOtherChange={onCityOtherChange}
           {...validation?.('destination-city')}
-          onChange={(event) => onCityChange(event.currentTarget.value)}
         />
         <Input
           id="destination-postal-code"

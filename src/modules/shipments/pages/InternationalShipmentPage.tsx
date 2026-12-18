@@ -303,6 +303,7 @@ export function InternationalShipmentPage() {
   const [destinationOrderNumber, setDestinationOrderNumber] = useState('')
   const [destinationProvince, setDestinationProvince] = useState('')
   const [destinationCity, setDestinationCity] = useState('')
+  const [destinationCityOther, setDestinationCityOther] = useState(false)
   const [destinationPostalCode, setDestinationPostalCode] = useState('')
   /** Ambiente QA (15/12/2026): Calle y Altura separadas; Línea 2 y 3 opcionales. */
   const [destinationStreet, setDestinationStreet] = useState('')
@@ -531,6 +532,7 @@ export function InternationalShipmentPage() {
     setDestinationOrderNumber('')
     setDestinationProvince('')
     setDestinationCity('')
+    setDestinationCityOther(false)
     setDestinationPostalCode('')
     setDestinationStreet('')
     setDestinationStreetNumber('')
@@ -648,7 +650,14 @@ export function InternationalShipmentPage() {
       'recipient-full-name': destinatario.fullName.trim() === '' ? enterText('el nombre y apellido') : null,
       'recipient-phone': destinatario.phone.trim() === '' ? enterText('el número de teléfono') : null,
       'recipient-email': emailValue === '' ? enterText('el correo electrónico') : null,
-      'destination-city': destinationCity.trim() === '' ? enterText('la ciudad') : null,
+      // D-57: Provincia / estado es un select y Ciudad se elige de la lista (o se escribe con «Otros»).
+      'destination-province': destinationProvince === '' ? chooseText('la provincia o estado') : null,
+      'destination-city':
+        destinationProvince === '' || destinationCity.trim() !== ''
+          ? null
+          : destinationCityOther
+            ? enterText('la ciudad')
+            : chooseText('la ciudad'),
       'destination-postal-code': destinationPostalCode.trim() === '' ? enterText('el código postal') : null,
       // Supuesto: Calle y Altura obligatorias (el proveedor las exige; falta confirmar si hay «sin número»).
       'destination-street': destinationStreet.trim() === '' ? enterText('la calle') : null,
@@ -901,7 +910,13 @@ export function InternationalShipmentPage() {
                     value={country}
                     invalid={countryUnavailable}
                     {...declarationForm.field('country')}
-                    onChange={(event) => setCountry(event.currentTarget.value)}
+                    onChange={(event) => {
+                      setCountry(event.currentTarget.value)
+                      // D-57: las provincias y ciudades dependen del país.
+                      setDestinationProvince('')
+                      setDestinationCity('')
+                      setDestinationCityOther(false)
+                    }}
                   />
                   {countryInfo !== undefined && (
                     <p className={cn(styles.rangeLine, countryUnavailable && styles.rangeLineError)}>
@@ -1277,6 +1292,9 @@ export function InternationalShipmentPage() {
                     orderNumber={destinationOrderNumber}
                     onOrderNumberChange={setDestinationOrderNumber}
                     destinationCountryLabel={destinationCountryLabel}
+                    destinationCountryCode={country}
+                    cityOther={destinationCityOther}
+                    onCityOtherChange={setDestinationCityOther}
                     province={destinationProvince}
                     onProvinceChange={setDestinationProvince}
                     city={destinationCity}

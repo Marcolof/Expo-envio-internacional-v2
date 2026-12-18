@@ -1,0 +1,39 @@
+/* Ciudad de destino (D-57). La lista reutiliza los estilos de CountryCombobox. */
+
+.wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+}
+
+.wrap > :first-child {
+  width: 100%;
+}
+
+/* «Volver al catálogo de ciudades», como el enlace de DEV. */
+.back {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-link);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.back:hover {
+  text-decoration: underline;
+}
+
+/* «Otros» separado de las ciudades, como en DEV. */
+.other {
+  border-top: 1px solid var(--border-subtle, #e0e0e0);
+  color: var(--text-link);
+}
+
+/* Acá el placeholder dice algo distinto del label («Elegí provincia primero», «Escribí para
+ * buscar»), así que se muestra, como en DEV y Figma 11695:15365. */
+.input.input::placeholder {
+  color: var(--text-disabled);
+}
