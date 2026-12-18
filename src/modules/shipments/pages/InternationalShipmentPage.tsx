@@ -133,9 +133,6 @@ interface DeclarationBlock {
  * ANALISIS-FUNCIONAL.md §3.1 para que quede a la vista, no como decisión
  * silenciosa.
  */
-/** Divisor del peso aforado (50×40×30 / 6000 = 10 kg, como en Figma 11695:15272). */
-const VOLUMETRIC_DIVISOR = 6000
-
 const PACKAGE_LIGHTER_THAN_CONTENT_ERROR =
   'El peso total del paquete incluye el contenido y el embalaje. No puede ser menor al peso total del contenido declarado. Revisá el peso ingresado para continuar.'
 /** PM-34 (17/12/2026): suma de los lados hasta 105 cm y ningún lado de más de 90 cm. */
@@ -713,10 +710,7 @@ export function InternationalShipmentPage() {
       label: 'Peso',
       value: Number(packageWeightKg) > 0 ? formatWeightKg(Number(packageWeightKg)) : '-',
     },
-    {
-      label: 'Peso aforado',
-      value: hasMeasures ? formatWeightKg(Math.round(((length * width * height) / VOLUMETRIC_DIVISOR) * 10) / 10) : '-',
-    },
+    // D-54 (18/12/2026, 3.1): sin «Peso aforado», como DEV QA.
   ]
 
   const senderAddressLabel = SAVED_ORIGIN_ADDRESSES.find((o) => o.value === originRemitenteId)?.label
