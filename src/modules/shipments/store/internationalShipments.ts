@@ -23,6 +23,8 @@ export type InternationalShipmentStatus =
   | 'VALIDANDO_FE'
   /** Ambiente QA (15/12/2026): estado intermedio mientras se genera el número de seguimiento. */
   | 'GENERANDO_TT'
+  /** D-59 (21/12/2026, ambiente QA): el usuario canceló el envío sin pagar desde el menú ⋮. */
+  | 'CANCELADO'
 
 /** Detalle del envío que usan Gestionar, el pago y el Éxito (cada fila conserva el suyo). */
 export interface ShipmentArticle {
@@ -155,6 +157,7 @@ export const STATUS_LABELS: Record<InternationalShipmentStatus, string> = {
   PENDIENTE_PAGO: 'Pendiente de pago',
   VALIDANDO_FE: 'Validando Factura E (ARCA)',
   GENERANDO_TT: 'Obteniendo datos del envío (generando T&T)',
+  CANCELADO: 'Cancelado',
 }
 
 /** D-38: el envío va con Zonos (las filas viejas, sin el dato, van con Zonos). */
@@ -220,10 +223,13 @@ const FIGMA_ROWS: readonly InternationalShipmentRow[] = [
   { id: 'n5', date: '15/12/2026', ...NO_ZONOS_COMMERCIAL, zonosId: null, tracking: 'EE967910771AR', status: 'PENDIENTE_FE', paid: true },
   { id: 'n6', date: '15/12/2026', ...NO_ZONOS_GIFT, zonosId: null, tracking: 'EE967910785AR', status: 'LISTO', readyUntil: '14/01/2027', paid: true },
   { id: 'n7', date: '15/12/2026', ...NO_ZONOS_COMMERCIAL, zonosId: null, tracking: 'EE967910799AR', status: 'LISTO', readyUntil: '14/01/2027', paid: true, invoiceE: '0002-00009998' },
+  // D-59 (21/12/2026): envíos cancelados, como en el ambiente QA (con y sin Zonos).
+  { id: 'c1', date: '15/12/2026', ...NO_ZONOS_GIFT, zonosId: null, tracking: null, status: 'CANCELADO', paid: false },
+  { id: 'c2', date: '15/12/2026', ...NO_ZONOS_COMMERCIAL, zonosId: null, tracking: null, status: 'CANCELADO', paid: false },
 ]
 
 // v6 (15/12/2026): D-38, filas sin Zonos y estados nuevos; la clave nueva descarta lo guardado antes.
-const STORAGE_KEY = 'micorreo-maqueta:envios-internacionales:v13'
+const STORAGE_KEY = 'micorreo-maqueta:envios-internacionales:v14'
 const listeners = new Set<() => void>()
 
 function load(): readonly InternationalShipmentRow[] {
@@ -280,9 +286,50 @@ export function rowAction(status: InternationalShipmentStatus): 'GESTIONAR' | 'C
   return status === 'LISTO' ? 'CREAR_ROTULO' : 'GESTIONAR'
 }
 
-/** Modificar solo sin pago, sin ID de Zonos y sin factura E. Los envíos no se eliminan. */
-export function canModify(row: InternationalShipmentRow): boolean {
-  return !row.paid && row.zonosId === null && row.status !== 'PENDIENTE_FE'
+export interface MenuOption {
+  readonly enabled: boolean
+  /** Tooltip de la opción deshabilitada (textos del ambiente QA). */
+  readonly reason?: string
+}
+
+export interface RowMenuOptions {
+  readonly modify: MenuOption
+  readonly cn23: MenuOption
+  readonly withdraw: MenuOption
+  readonly cancel: MenuOption
+}
+
+const on: MenuOption = { enabled: true }
+const off = (reason: string): MenuOption => ({ enabled: false, reason })
+
+/**
+ * D-59 (21/12/2026): menú ⋮ de Mis envíos igual al ambiente QA. Reglas y tooltips de DEV:
+ * - Modificar y Cancelar: solo sin pagar (incluye «Prepagado en Zonos», que todavía no pagó el envío).
+ * - Arrepentimiento: solo pagos.
+ * - Imprimir CN23: pagos, sin Zonos (con Zonos «Se declara en Zonos») y con N° de seguimiento.
+ * - Cancelado: todo deshabilitado salvo «Ver detalle».
+ * DEV también deshabilita Cancelar y Arrepentimiento cuando el envío ya está en camino o salió del
+ * país («El envío ya está en camino o salió del país.»); la maqueta no tiene esos estados.
+ * Reemplaza la regla anterior de Modificar (sin pago, sin ID de Zonos y sin factura E).
+ */
+export function rowMenuOptions(row: InternationalShipmentRow): RowMenuOptions {
+  const cancelled = row.status === 'CANCELADO'
+  const blocked = 'El envío ya está cancelado.'
+  const cn23 = cancelled
+    ? off(blocked)
+    : !row.paid
+      ? off('Disponible cuando el envío esté pago.')
+      : rowUsesZonos(row)
+        ? off('Se declara en Zonos.')
+        : row.tracking === null
+          ? off('Disponible cuando el envío tenga número de seguimiento.')
+          : on
+  return {
+    modify: !cancelled && !row.paid ? on : off('Solo envíos sin pagar.'),
+    cn23,
+    withdraw: !cancelled && row.paid ? on : off(cancelled ? blocked : 'Arrepentimiento es para envíos pagos.'),
+    cancel: !cancelled && !row.paid ? on : off(cancelled ? blocked : 'El envío ya está pago. Usá Arrepentimiento.'),
+  }
 }
 
 /**

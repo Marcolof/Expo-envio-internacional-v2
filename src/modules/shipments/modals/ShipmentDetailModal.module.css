@@ -1,4 +1,10 @@
 /* PM-26: modal «Detalles del envío internacional» (Figma 11786:87001). */
+
+/* D-60 (21/12/2026): ancho del Figma (805 px), el mismo de otros modales de Mi Correo; no el de DEV (1088 px). */
+.dialog.dialog {
+  max-width: 805px;
+}
+
 .section {
   border: var(--border-width-thin) solid var(--border-subtle);
   border-radius: var(--radius-sm);

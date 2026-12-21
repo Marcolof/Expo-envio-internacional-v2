@@ -33,6 +33,8 @@ export interface ModalProps {
   readonly closable?: boolean
   readonly centered?: boolean
   readonly labelledById?: string
+  /** Clase extra del diálogo (p. ej. un ancho propio de la pantalla en Figma). */
+  readonly className?: string
 }
 
 const SIZE_CLASS: Record<ModalSize, string | undefined> = {
@@ -60,6 +62,7 @@ export function Modal({
   closable = true,
   centered = false,
   labelledById,
+  className,
 }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
 
@@ -104,7 +107,7 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={cn(styles.dialog, SIZE_CLASS[size])}
+        className={cn(styles.dialog, SIZE_CLASS[size], className)}
       >
         {closable && (
           <div className={styles.closeRow}>

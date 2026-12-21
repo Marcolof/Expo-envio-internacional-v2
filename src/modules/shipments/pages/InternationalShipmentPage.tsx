@@ -32,7 +32,7 @@ import { InternationalStepper } from '../components/InternationalStepper'
 import type { InternationalStep } from '../components/InternationalStepper'
 import { AddArticleModal } from '../components/AddArticleModal'
 import { InternationalInfoModal } from '../modals/InternationalInfoModal'
-import { addInternationalShipment } from '../store/internationalShipments'
+import { addInternationalShipment, updateInternationalShipment, useInternationalShipments } from '../store/internationalShipments'
 import { COUNTRY_SHIPPING_INFO, UNAVAILABLE_COUNTRIES, countryUsesZonos, rangeFormLabel, rangeSummaryLabel } from '../data/countryShipping'
 import { ArticleAccordionItem } from '../components/ArticleAccordionItem'
 import { DestinatarioFields } from '../components/DestinatarioFields'
@@ -242,6 +242,13 @@ function openZonosDocument(name: string) {
 export function InternationalShipmentPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+  /**
+   * D-61 (21/12/2026): «Modificar» de Mis envíos abre el envío guardado (`?modificar=<id>`). El
+   * Resumen dice «Guardar cambios» y, antes de guardar, se confirma en «¿Guardás los cambios del envío?».
+   */
+  const [editingId] = useState(() => searchParams.get('modificar'))
+  const editingRow = useInternationalShipments().find((r) => r.id === editingId)
+  const [confirmChangesOpen, setConfirmChangesOpen] = useState(false)
   const [step, setStep] = useState<InternationalWizardStep>('DECLARACION')
   /** D-26: paso más avanzado alcanzado; hasta ahí el stepper del Resumen es navegable. */
   const [reachedStep, setReachedStep] = useState<InternationalWizardStep>('DECLARACION')
@@ -250,7 +257,7 @@ export function InternationalShipmentPage() {
     setReachedStep((current) => (order.indexOf(step) > order.indexOf(current) ? step : current))
   }, [step])
   /** Figma 14469:65168: el modal informativo es lo primero que se ve al entrar. */
-  const [isInfoModalOpen, setInfoModalOpen] = useState(true)
+  const [isInfoModalOpen, setInfoModalOpen] = useState(editingId === null)
   const [isCommercialInfoOpen, setCommercialInfoOpen] = useState(false)
   const [country, setCountry] = useState('-1')
   const [commercial, setCommercial] = useState(false)
@@ -383,7 +390,7 @@ export function InternationalShipmentPage() {
   const handleSave = () => {
     const today = new Date()
     const pad = (n: number) => String(n).padStart(2, '0')
-    addInternationalShipment({
+    const saved = {
       date: `${pad(today.getDate())}/${pad(today.getMonth() + 1)}/${today.getFullYear()}`,
       originBranch: originBranchOptions.find((o) => o.value === originBranchCode)?.label ?? '-',
       recipient: destinatario.fullName.trim() === '' ? '-' : destinatario.fullName,
@@ -413,7 +420,10 @@ export function InternationalShipmentPage() {
         weightKg: Number(packageWeightKg) || totalWeightKg,
         customsRepresentation,
       },
-    })
+    } as const
+    // D-61: al confirmar los cambios se reemplaza el envío (se cancela el link de pago y se recotiza).
+    if (editingRow !== undefined) updateInternationalShipment(editingRow.id, { ...saved, date: editingRow.date })
+    else addInternationalShipment(saved)
     navigate('/internacional/envios')
   }
 
@@ -497,6 +507,12 @@ export function InternationalShipmentPage() {
       setCustomsRepresentation(true)
     }
   }
+
+  // D-61: el envío a modificar se abre con datos cargados (de ejemplo, según tenga o no fines comerciales).
+  useEffect(() => {
+    if (editingRow !== undefined) applyDemoData(editingRow.commercial)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingId])
 
   useEffect(() => {
     const target = searchParams.get(DEMO_STEP_PARAM) as InternationalWizardStep | null
@@ -676,7 +692,8 @@ export function InternationalShipmentPage() {
 
   const handleGuardar = () => {
     if (!destinationForm.submit()) return
-    handleSave()
+    if (editingRow !== undefined) setConfirmChangesOpen(true)
+    else handleSave()
   }
 
   const summaryDeclarationRows = [
@@ -1385,6 +1402,7 @@ export function InternationalShipmentPage() {
                 /* El pago se habilita al elegir servicio postal (paso Destino),
                    misma regla que el flujo nacional. */
                 onPay={step === 'DESTINO' ? handleGuardar : undefined}
+                payLabel={editingRow !== undefined ? 'Guardar cambios' : undefined}
                 declarationRows={summaryDeclarationRows}
                 packageRows={summaryPackageRows}
                 originRows={summaryOriginRows}
@@ -1486,6 +1504,37 @@ export function InternationalShipmentPage() {
         <p className={styles.blockModalText}>
           Recordá que esto es una declaración jurada. Verificá que el cambio de categoría sea el correcto para lo que
           querés enviar.
+        </p>
+      </Modal>
+
+      {/* D-61: confirmación al guardar un envío modificado (texto de DEV QA, Figma «Editar envío guardado»). */}
+      <Modal
+        isOpen={confirmChangesOpen}
+        onClose={() => setConfirmChangesOpen(false)}
+        title="¿Guardás los cambios del envío?"
+        size="md"
+        centered
+        footer={
+          <div className={styles.blockModalActions}>
+            <Button variant="secondary" fullWidth onClick={() => setConfirmChangesOpen(false)}>
+              Seguir editando
+            </Button>
+            <Button
+              variant="primary"
+              fullWidth
+              onClick={() => {
+                setConfirmChangesOpen(false)
+                handleSave()
+              }}
+            >
+              Confirmar cambios
+            </Button>
+          </div>
+        }
+      >
+        <p className={styles.blockModalText}>
+          Al guardar los cambios, se cancelará el link de pago anterior y se volverá a cotizar el envío. ¿Deseás
+          continuar?
         </p>
       </Modal>
 

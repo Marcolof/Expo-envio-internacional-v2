@@ -12,7 +12,8 @@ import { ShipmentDetailModal } from '../modals/ShipmentDetailModal'
 import {
   STATUS_LABELS,
   rowUsesZonos,
-  canModify,
+  rowMenuOptions,
+  updateInternationalShipment,
   rowAction,
   useInternationalShipments,
 } from '../store/internationalShipments'
@@ -39,22 +40,26 @@ function CopyIcon() {
 }
 
 /**
- * Menú de tres puntos: Ver detalle, Modificar y Arrepentimiento. Los envíos no se
- * eliminan (definición del 17/12/2026): no hay opción «Eliminar».
- * D-29 (03/12/2026): «Arrepentimiento» abre su modal; solo envíos pagados (supuesto: la
- * devolución es del pago).
+ * Menú de tres puntos. D-59 (21/12/2026, igual al ambiente QA): Ver detalle, Modificar,
+ * Imprimir CN23, Arrepentimiento y Cancelar (en rojo). Reglas y tooltips en `rowMenuOptions`.
+ * D-29 (03/12/2026): «Arrepentimiento» abre su modal.
  */
 function RowMenu({
   row,
   onDetail,
   onModify,
+  onPrintCn23,
   onRepent,
+  onCancel,
 }: {
   readonly row: InternationalShipmentRow
   readonly onDetail: () => void
   readonly onModify: () => void
+  readonly onPrintCn23: () => void
   readonly onRepent: () => void
+  readonly onCancel: () => void
 }) {
+  const options = rowMenuOptions(row)
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null)
   const open = position !== null
   const rootRef = useRef<HTMLDivElement>(null)
@@ -86,13 +91,13 @@ function RowMenu({
     }
   }, [open])
 
-  const item = (label: string, enabled: boolean, action: () => void, hint?: string) => (
+  const item = (label: string, option: { enabled: boolean; reason?: string }, action: () => void, danger = false) => (
     <button
       type="button"
       role="menuitem"
-      className={styles.menuItem}
-      disabled={!enabled}
-      title={enabled ? undefined : hint}
+      className={danger ? `${styles.menuItem} ${styles.menuItemDanger}` : styles.menuItem}
+      disabled={!option.enabled}
+      title={option.enabled ? undefined : option.reason}
       onClick={() => {
         setOpen(false)
         action()
@@ -117,9 +122,11 @@ function RowMenu({
       {position !== null &&
         createPortal(
           <div ref={menuRef} className={styles.menu} role="menu" style={{ top: position.top, left: position.left }}>
-            {item('Ver detalle', true, onDetail)}
-            {item('Modificar', canModify(row), onModify, 'Solo sin pago, sin ID de Zonos y sin factura E.')}
-            {item('Arrepentimiento', row.paid, onRepent, 'Solo envíos pagados.')}
+            {item('Ver detalle', { enabled: true }, onDetail)}
+            {item('Modificar', options.modify, onModify)}
+            {item('Imprimir CN23', options.cn23, onPrintCn23)}
+            {item('Arrepentimiento', options.withdraw, onRepent)}
+            {item('Cancelar', options.cancel, onCancel, true)}
           </div>,
           document.body,
         )}
@@ -187,6 +194,11 @@ export function InternationalShipmentsListPage() {
   // PM-26 (17/12/2026): «Ver detalle» abre el modal «Detalles del envío internacional».
   const [detailRow, setDetailRow] = useState<InternationalShipmentRow | null>(null)
   const [toRepent, setToRepent] = useState<InternationalShipmentRow | null>(null)
+  const [toCancel, setToCancel] = useState<InternationalShipmentRow | null>(null)
+
+  // D-59: en DEV descarga el PDF del CN23; la maqueta solo avisa.
+  const printCn23 = (row: InternationalShipmentRow) =>
+    showToast(`Descargamos el formulario CN23 del envío ${row.tracking ?? ''}.`.replace(' .', '.'), 'success')
 
   const createLabel = (row: InternationalShipmentRow) => {
     window.open(`/rotulo/${row.id}`, '_blank', 'noopener')
@@ -239,8 +251,10 @@ export function InternationalShipmentsListPage() {
                   <RowMenu
                     row={row}
                     onDetail={() => setDetailRow(row)}
-                    onModify={() => navigate('/internacional')}
+                    onModify={() => navigate(`/internacional?modificar=${row.id}`)}
+                    onPrintCn23={() => printCn23(row)}
                     onRepent={() => setToRepent(row)}
+                    onCancel={() => setToCancel(row)}
                   />
                 </td>
                 <td>
@@ -288,10 +302,11 @@ export function InternationalShipmentsListPage() {
                       Ver detalle
                     </button>
                   ) : (
-                    // Figma: Buttons 2.0 · Size=S · Secondary.
+                    // Figma: Buttons 2.0 · Size=S · Secondary. D-59: deshabilitado si está cancelado (DEV).
                     <button
                       type="button"
                       className={`${styles.rowButton} ${styles.rowSecondary}`}
+                      disabled={row.status === 'CANCELADO'}
                       onClick={() => navigate(`/internacional/envios/${row.id}/gestionar`)}
                     >
                       Gestionar
@@ -316,6 +331,34 @@ export function InternationalShipmentsListPage() {
       </Modal>
 
       <ShipmentDetailModal row={detailRow} onClose={() => setDetailRow(null)} />
+
+      {/* D-59: Cancelar envío, textos del ambiente QA. */}
+      <Modal
+        isOpen={toCancel !== null}
+        onClose={() => setToCancel(null)}
+        title="Cancelar envío"
+        size="md"
+        centered
+        footer={
+          <div className={styles.modalActions}>
+            <Button variant="secondary" fullWidth onClick={() => setToCancel(null)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="primary"
+              fullWidth
+              onClick={() => {
+                if (toCancel !== null) updateInternationalShipment(toCancel.id, { status: 'CANCELADO' })
+                setToCancel(null)
+              }}
+            >
+              Confirmar cancelación
+            </Button>
+          </div>
+        }
+      >
+        <p className={`${styles.modalText} ${styles.modalTextDanger}`}>¿Querés cancelar este envío? Va a quedar como Cancelado.</p>
+      </Modal>
 
       {/* D-29: Arrepentimiento (imagen de referencia del usuario). «Arrepentirme» va como botón secundario. */}
       <Modal

@@ -189,6 +189,14 @@
   border-color: #0f1b46;
 }
 
+/* D-59: «Gestionar» de un envío cancelado (DEV: gris, sin acción). */
+.rowSecondary:disabled {
+  background-color: #ffffff;
+  border-color: var(--border-default);
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
 /* --- Menú de tres puntos ---------------------------------------------------- */
 
 .menuRoot {
@@ -239,6 +247,11 @@
   background-color: var(--surface-sunken);
 }
 
+/* D-59: «Cancelar» en rojo (tone danger de DEV). */
+.menuItemDanger {
+  color: var(--feedback-danger-text);
+}
+
 .menuItem:disabled {
   color: var(--text-disabled);
   cursor: not-allowed;
@@ -247,6 +260,10 @@
 .modalText {
   margin: 0;
   text-align: center;
+}
+
+.modalTextDanger {
+  color: var(--feedback-danger-text);
 }
 
 /* D-29: botones del modal de Arrepentimiento, mismo ancho. */

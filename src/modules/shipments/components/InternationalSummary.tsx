@@ -92,6 +92,8 @@ export interface InternationalSummaryProps {
   readonly onStepSelect?: (step: InternationalStep) => void
   /** Sin handler, "Guardar" queda deshabilitado (Figma 11695:15224). El pago pasó a Gestionar. */
   readonly onPay?: () => void
+  /** D-61: al modificar un envío guardado el botón dice «Guardar cambios». */
+  readonly payLabel?: string
   /** Filas de Declaración con los datos cargados (Figma 11695:15088). */
   readonly declarationRows?: readonly SummaryRow[]
   readonly packageRows?: readonly SummaryRow[]
@@ -110,6 +112,7 @@ export function InternationalSummary({
   reachedStep,
   onStepSelect,
   onPay,
+  payLabel = 'Guardar',
   declarationRows = DECLARACION_ROWS,
   packageRows,
   originRows,
@@ -178,7 +181,7 @@ export function InternationalSummary({
         disabled={onPay === undefined}
         onClick={onPay}
       >
-        Guardar
+        {payLabel}
       </Button>
     </div>
   )

@@ -100,7 +100,7 @@ export function ShipmentDetailModal({ row, onClose }: ShipmentDetailModalProps) 
   const email = `${row.recipient.toLowerCase().replace(/\s+/g, '.').normalize('NFD').replace(/[̀-ͯ]/g, '')}@ejemplo.com`
 
   return (
-    <Modal isOpen onClose={onClose} title="Detalles del envío internacional" size="xl" centered>
+    <Modal isOpen onClose={onClose} title="Detalles del envío internacional" size="xl" centered className={styles.dialog}>
       <section className={styles.section}>
         <h3 className={styles.sectionLabel}>Envío</h3>
         <Table rows={[envio]} />
