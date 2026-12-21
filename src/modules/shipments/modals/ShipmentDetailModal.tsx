@@ -1,6 +1,8 @@
 import { Modal } from '@/shared/ui/Modal'
 import { STATUS_LABELS, contentDeclaredInZonos, shipmentDetails } from '../store/internationalShipments'
 import type { InternationalShipmentRow } from '../store/internationalShipments'
+import { Alert } from '@/shared/ui/Alert'
+import { THIRD_PARTY_DETAIL_NOTICE, requiresThirdPartyAgreement } from '../rules/thirdPartyIntervention'
 import styles from './ShipmentDetailModal.module.css'
 
 /**
@@ -149,6 +151,10 @@ export function ShipmentDetailModal({ row, onClose }: ShipmentDetailModalProps) 
           ]}
         />
       </section>
+      {/* D-66 (Figma, propiedad «Intervención de terceros» del modal): aviso del envío, sin nombrar el artículo. */}
+      {row.commercial && d.articles.some((article) => requiresThirdPartyAgreement(article.code)) && (
+        <Alert tone="warning">{THIRD_PARTY_DETAIL_NOTICE}</Alert>
+      )}
     </Modal>
   )
 }

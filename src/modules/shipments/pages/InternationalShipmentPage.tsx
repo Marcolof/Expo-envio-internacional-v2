@@ -35,6 +35,7 @@ import { InternationalInfoModal } from '../modals/InternationalInfoModal'
 import { addInternationalShipment, updateInternationalShipment, useInternationalShipments } from '../store/internationalShipments'
 import { COUNTRY_SHIPPING_INFO, UNAVAILABLE_COUNTRIES, countryUsesZonos, rangeFormLabel, rangeSummaryLabel } from '../data/countryShipping'
 import { ArticleAccordionItem } from '../components/ArticleAccordionItem'
+import { THIRD_PARTY_ERROR, requiresThirdPartyAgreement } from '../rules/thirdPartyIntervention'
 import { DestinatarioFields } from '../components/DestinatarioFields'
 import type { DestinatarioValues } from '../components/DestinatarioFields'
 import { DestinoFields } from '../components/DestinoFields'
@@ -229,6 +230,10 @@ const DEMO_DESTINATIONS = {
   UY: { company: 'Distribuidora del Plata', dial: '+598', phone: '30 12345678', email: 'destinatario@ejemplo.com', province: 'Montevideo', city: 'Montevideo', zip: '11200', street: 'Av. 18 de Julio', number: '1234', line: 'Apto. 5' },
 } as const
 
+/** D-66: la aceptación vale para el artículo con esa posición; si se edita y cambia la posición, se vuelve a pedir. */
+const agreementKey = (article: DeclaredArticle) => `${article.id}:${article.harmonizedCode}`
+const needsAgreement = (article: DeclaredArticle) => requiresThirdPartyAgreement(article.harmonizedCode)
+
 export function InternationalShipmentPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -276,6 +281,8 @@ export function InternationalShipmentPage() {
   )
   const [category, setCategory] = useState('-1')
   const [declarationAccepted, setDeclarationAccepted] = useState(false)
+  /** D-66: acuerdos aceptados de posiciones con intervención de terceros, por artículo y posición. */
+  const [acceptedAgreements, setAcceptedAgreements] = useState<readonly string[]>([])
   /** D-38: sin fines comerciales y con Zonos, el usuario confirma que declara el contenido en Zonos. */
   const [zonosContentConfirmed, setZonosContentConfirmed] = useState(false)
   /** Figma 11695:15658: categoría elegida mientras hay artículos cargados (espera confirmación). */
@@ -607,6 +614,10 @@ export function InternationalShipmentPage() {
           // PM-01 (15/12/2026): el check de la Declaración de Exportación Simplificada Postal es solo con fines comerciales.
           // D-52 (18/12/2026): texto igual a DEV QA.
           commercial && !declarationAccepted && 'Debés aceptar la Declaración Jurada para continuar.',
+          // D-66 (21/12/2026): posición arancelaria con intervención de terceros organismos, sin aceptar el acuerdo.
+          commercial &&
+            articles.some((article) => needsAgreement(article) && !acceptedAgreements.includes(agreementKey(article))) &&
+            THIRD_PARTY_ERROR,
           // PEI-294: artículos guardados antes del cambio, sin «Hecho en» (a confirmar).
           articleKind === 'ARTICLE' &&
             articles.some((article) => article.countryOfOrigin === '') &&
@@ -1004,6 +1015,19 @@ export function InternationalShipmentPage() {
                             }}
                             defaultOpen={index === articles.length - 1}
                             kind={articleKind}
+                            thirdPartyAgreement={
+                              commercial && needsAgreement(article)
+                                ? {
+                                    accepted: acceptedAgreements.includes(agreementKey(article)),
+                                    onChange: (accepted) =>
+                                      setAcceptedAgreements((current) =>
+                                        accepted
+                                          ? [...current, agreementKey(article)]
+                                          : current.filter((key) => key !== agreementKey(article)),
+                                      ),
+                                  }
+                                : undefined
+                            }
                           />
                         ))}
                       </div>
