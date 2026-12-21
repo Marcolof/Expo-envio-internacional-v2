@@ -8,7 +8,7 @@ import type { InternationalService } from '../types/shipment.types'
  * |--------------------------|-----------------------------------------|-----------|---------------------------------------------------|
  * | Pequeño Paquete          | Regalo, Ayuda familiar (sin fines)      | 2 kg      | L + A + E ≤ 90 cm, ningún lado > 60, mín. 14 × 9  |
  * | Encomienda Internacional | Regalo, Ayuda familiar, Venta mercadería | 20 kg     | lado más largo ≤ 105; lado + contorno ≤ 200       |
- * | EMS Paquetería           | Regalo, Ayuda familiar, Venta mercadería | 20 kg     | ídem (PM-34: L + A + E ≤ 105, ningún lado > 90)   |
+ * | EMS Paquetería           | Regalo, Ayuda familiar, Venta mercadería | 20 kg     | D-64: L + A + E ≤ 105, ningún lado > 90           |
  * | EMS Documentación        | Solo Documento                          | 2 kg      | sobre 30 × 40 × 5; cajas 105 / 200                |
  *
  * PM-09 (16/12/2026): por ahora solo Pequeño Paquete y EMS Paquetería (como DEV). Documento va por
@@ -20,10 +20,10 @@ export const SMALL_PACKET_MAX_KG = 2
 export const DOCUMENTS_MAX_KG = 2
 export const PACKAGE_MAX_WEIGHT_KG = 20
 /**
- * D-62 (21/12/2026, regla de DEV QA para EMS): el lado más largo hasta 90 cm y el lado más largo
- * más el perímetro (largo + 2 × (ancho + alto)) hasta 105 cm. Reemplaza a PM-34 (suma de lados ≤ 105).
+ * D-64 (21/12/2026, texto y regla de la PM): la suma de largo, ancho y alto hasta 105 cm y el lado más
+ * largo hasta 90 cm. Reemplaza a D-63 (105 / 200 del manual) y a D-62 (regla de DEV QA).
  */
-export const MAX_LENGTH_PLUS_GIRTH_CM = 105
+export const MAX_SIDES_SUM_CM = 105
 export const MAX_SIDE_CM = 90
 const SMALL_PACKET_MAX_SIDES_SUM_CM = 90
 const SMALL_PACKET_MAX_SIDE_CM = 60
@@ -47,14 +47,9 @@ export interface ServiceAvailability {
   readonly disabledReason: string | null
 }
 
-/** D-62: qué medida máxima se excede (como DEV, se informa una por vez), o null si entra. */
-export function internationalMeasuresExceeded(
-  sides: readonly [number, number, number],
-): 'LONGEST_SIDE' | 'LENGTH_PLUS_GIRTH' | null {
-  const [longest, middle, shortest] = [...sides].sort((x, y) => y - x) as [number, number, number]
-  if (longest > MAX_SIDE_CM) return 'LONGEST_SIDE'
-  if (longest + 2 * (middle + shortest) > MAX_LENGTH_PLUS_GIRTH_CM) return 'LENGTH_PLUS_GIRTH'
-  return null
+/** D-64: medidas máximas para envíos internacionales. */
+export function exceedsInternationalMeasures(sides: readonly [number, number, number]): boolean {
+  return sides.reduce((sum, s) => sum + s, 0) > MAX_SIDES_SUM_CM || Math.max(...sides) > MAX_SIDE_CM
 }
 
 function smallPacketMeasuresOk(sides: readonly [number, number, number]): boolean {

@@ -86,7 +86,7 @@ const GIFT_DETAILS: ShipmentDetails = {
   // D-38: destino con Zonos y sin fines comerciales → el contenido se declara en Zonos,
   // no hay artículos cargados en Correo (Gestionar: «Artículos: Se declara en Zonos», sin tabla).
   articles: [],
-  // D-62 (21/12/2026): 40 × 20 × 10 (lado más largo + perímetro = 100 cm). Peso volumétrico 1,3 kg < 12 kg: el precio no cambia.
+  // D-62 (21/12/2026): 40 × 20 × 10 (suma 70 cm). Peso volumétrico 1,3 kg < 12 kg: el precio no cambia.
   measures: '40 × 20 × 10 cm',
   weightKg: 12,
   customsRepresentation: true,
