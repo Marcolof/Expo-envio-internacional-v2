@@ -466,24 +466,4 @@
   width: 100%;
 }
 
-/* PM-21 (Figma 16881:46970): avisos de Zonos apilados, separados por spacing-3. */
-.zonosNotices {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-/* Link del aviso de Zonos, debajo del texto (Figma 16881:46971). */
-.alertLink {
-  display: block;
-  margin-top: var(--space-2);
-  border: none;
-  background: none;
-  padding: 0;
-  color: var(--text-link);
-  font-family: var(--font-family-base);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  cursor: pointer;
-}
 

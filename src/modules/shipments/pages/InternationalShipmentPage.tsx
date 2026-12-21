@@ -229,16 +229,6 @@ const DEMO_DESTINATIONS = {
   UY: { company: 'Distribuidora del Plata', dial: '+598', phone: '30 12345678', email: 'destinatario@ejemplo.com', province: 'Montevideo', city: 'Montevideo', zip: '11200', street: 'Av. 18 de Julio', number: '1234', line: 'Apto. 5' },
 } as const
 
-/**
- * Maqueta: el documento real lo manda Zonos (PDF externo). Acá se abre en una pestaña nueva
- * una página que lo simula, para mostrar el comportamiento esperado (PM-21).
- */
-function openZonosDocument(name: string) {
-  const html = `<!doctype html><meta charset="utf-8"><title>${name} (Zonos)</title><body style="font-family:system-ui;padding:2rem"><h1>${name}</h1><p>Documento de Zonos (simulado en la maqueta). En el producto se abre el PDF que envía Zonos.</p></body>`
-  const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }))
-  window.open(url, '_blank', 'noopener')
-}
-
 export function InternationalShipmentPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -566,24 +556,6 @@ export function InternationalShipmentPage() {
     },
     clearDemoData,
   )
-
-  /** PM-21: avisos de Zonos cerrados con la X (se mantienen cerrados mientras dure la página). */
-  const [dismissedZonosNotices, setDismissedZonosNotices] = useState<string[]>([])
-
-  /**
-   * PM-21: avisos de Zonos (PRODUCT_COMPLIANCE, INFORMATION, COST) que no bloquean. Solo con fines
-   * comerciales y artículos cargados. Decisión del 16/12/2026 (Figma 16881:46971): el mismo texto genérico
-   * de DEV en los tres, sin nombrar artículo ni país (no se sabe qué producto genera cada aviso).
-   */
-  const ZONOS_NOTICE_TEXT = 'Es necesario que tengas en cuenta la siguiente restricción para tu envío.'
-  const zonosNotices =
-    commercial && usesZonos && articles.length > 0 && contentCheck === 'avisos'
-      ? [
-          { type: 'PRODUCT_COMPLIANCE', title: 'Requisitos del producto' },
-          { type: 'INFORMATION', title: 'Información del destino' },
-          { type: 'COST', title: 'Costos adicionales' },
-        ].filter((notice) => !dismissedZonosNotices.includes(notice.type))
-      : []
 
   /** Bloqueos del paso 1 según Figma, en orden de prioridad. */
   const declarationBlock: DeclarationBlock | null = (() => {
@@ -1066,25 +1038,7 @@ export function InternationalShipmentPage() {
                       </div>
                     </div>
 
-                    {zonosNotices.length > 0 && (
-                      // PM-21 (Figma 16881:46971): aviso estándar sin ícono, título por tipo, texto genérico,
-                      // link «Ver documento PDF» debajo del texto y X para cerrar (como en DEV).
-                      <div className={styles.zonosNotices}>
-                        {zonosNotices.map((notice) => (
-                          <Alert
-                            key={notice.type}
-                            tone="warning"
-                            title={notice.title}
-                            onDismiss={() => setDismissedZonosNotices((prev) => [...prev, notice.type])}
-                          >
-                            {ZONOS_NOTICE_TEXT}
-                            <button type="button" className={styles.alertLink} onClick={() => openZonosDocument(notice.title)}>
-                              Ver documento PDF <span aria-hidden="true">›</span>
-                            </button>
-                          </Alert>
-                        ))}
-                      </div>
-                    )}
+                    {/* D-65 (21/12/2026): sin avisos de Zonos (PRODUCT_COMPLIANCE, INFORMATION, COST). Decisión definitiva de comercial. */}
 
                     {/* PM-01 (Figma 11695:15258, nota de la PM; decisión del usuario 15/12/2026): solo con fines comerciales. */}
                     {commercial && (
