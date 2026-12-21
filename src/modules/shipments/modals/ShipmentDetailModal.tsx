@@ -1,6 +1,5 @@
-import { countryName } from '@/shared/lib/worldCountries'
 import { Modal } from '@/shared/ui/Modal'
-import { contentDeclaredInZonos, shipmentDetails } from '../store/internationalShipments'
+import { STATUS_LABELS, contentDeclaredInZonos, shipmentDetails } from '../store/internationalShipments'
 import type { InternationalShipmentRow } from '../store/internationalShipments'
 import styles from './ShipmentDetailModal.module.css'
 
@@ -9,7 +8,15 @@ import styles from './ShipmentDetailModal.module.css'
  * (Figma, componente «modal detalle cotización» 11786:87001; pantallas v2.0 16970:53515 y
  * 16970:53705). Reemplaza a la página de detalle del 16/12. Origen, Destino y Datos del paquete
  * en tablas de solo lectura. Los datos de contacto y direcciones son de ejemplo.
+ *
+ * 21/12/2026: alineado con DEV (pedido del usuario). Suma arriba el bloque «Envío» (N° de orden y
+ * Estado; con seguimiento, también Fecha y N° de seguimiento). El modal es el mismo con y sin fines
+ * comerciales y con y sin Zonos: el valor del contenido va siempre en USD y no hay bloque de
+ * artículos. Figma: pantallas 16970:53515, 16970:53705, 17199:61609 y 17199:61650.
  */
+
+/** Valor de ejemplo cuando el contenido se declaró en Zonos y no hay artículos cargados en Correo. */
+const ZONOS_EXAMPLE_VALUE_USD = 450
 
 interface Cell {
   readonly label: string
@@ -77,12 +84,27 @@ export function ShipmentDetailModal({ row, onClose }: ShipmentDetailModalProps) 
   const [length = '-', width = '-', height = '-'] = (d.measures.match(/\d+(?:[.,]\d+)?/g) ?? []).map(
     (n) => `${formatDecimal(Number(n.replace(',', '.')))} cm`,
   )
-  const inZonos = contentDeclaredInZonos(row)
-  const valueUsd = d.articles.reduce((sum, a) => sum + a.quantity * a.unitPriceUsd, 0)
+  const articlesUsd = d.articles.reduce((sum, a) => sum + a.quantity * a.unitPriceUsd, 0)
+  const valueUsd = articlesUsd === 0 && contentDeclaredInZonos(row) ? ZONOS_EXAMPLE_VALUE_USD : articlesUsd
+  const status = row.status === 'LISTO' ? `${STATUS_LABELS.LISTO} ${row.readyUntil ?? ''}`.trim() : STATUS_LABELS[row.status]
+  const envio: Cell[] = [
+    { label: 'N° de orden', value: row.id },
+    { label: 'Estado', value: status },
+    ...(row.tracking !== null
+      ? [
+          { label: 'Fecha', value: row.date },
+          { label: 'N° de seguimiento', value: row.tracking },
+        ]
+      : []),
+  ]
   const email = `${row.recipient.toLowerCase().replace(/\s+/g, '.').normalize('NFD').replace(/[̀-ͯ]/g, '')}@ejemplo.com`
 
   return (
     <Modal isOpen onClose={onClose} title="Detalles del envío internacional" size="xl" centered>
+      <section className={styles.section}>
+        <h3 className={styles.sectionLabel}>Envío</h3>
+        <Table rows={[envio]} />
+      </section>
       <section className={styles.section}>
         <h3 className={styles.sectionLabel}>Origen</h3>
         <Table rows={[ORIGIN_ROW]} />
@@ -120,27 +142,13 @@ export function ShipmentDetailModal({ row, onClose }: ShipmentDetailModalProps) 
               { label: 'Largo', value: length },
               { label: 'Ancho', value: width },
               { label: 'Alto', value: height },
-              // D-38: sin fines comerciales con Zonos, el contenido se declara en Zonos.
-              { label: 'Valor del contenido', value: inZonos ? 'Se declara en Zonos' : `USD ${formatDecimal(valueUsd)}` },
-              { label: 'Moneda', value: inZonos ? '-' : 'USD' },
+              // Como DEV: el valor va en USD también cuando el contenido se declaró en Zonos.
+              { label: 'Valor del contenido', value: `USD ${formatDecimal(valueUsd)}` },
+              { label: 'Moneda', value: 'USD' },
             ],
           ]}
         />
       </section>
-      {/* PEI-294: contenido por artículo con «Hecho en». Con Zonos y sin fines comerciales no hay artículos. */}
-      {!inZonos && d.articles.length > 0 && (
-        <section className={styles.section}>
-          <h3 className={styles.sectionLabel}>Contenido</h3>
-          <Table
-            rows={d.articles.map((a) => [
-              { label: 'Artículo', value: a.name },
-              { label: 'Cantidad', value: String(a.quantity) },
-              { label: 'Valor unitario', value: `USD ${formatDecimal(a.unitPriceUsd)}` },
-              { label: 'Hecho en', value: a.origin !== undefined && a.origin !== '' ? countryName(a.origin) : '-' },
-            ])}
-          />
-        </section>
-      )}
     </Modal>
   )
 }

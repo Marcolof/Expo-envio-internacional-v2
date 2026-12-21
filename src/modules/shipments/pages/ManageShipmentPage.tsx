@@ -225,7 +225,11 @@ function SummaryPanel({ row }: { readonly row: InternationalShipmentRow }) {
     // D-38: con Zonos y sin fines comerciales el contenido no se carga en Correo.
     ['Artículos', units === 0 && contentDeclaredInZonos(row) ? 'Se declara en Zonos' : `${units} unidades · ${formatUsd(value)}`],
     ['Paquete', `${d.measures} · ${formatWeightKg(d.weightKg)}`],
-    ['Representación ante Aduana', d.customsRepresentation ? 'Sí · sin costo' : `No · ${money(shipmentCost(row).representationCost)}`],
+    // 21/12/2026 (Figma «Resumen gestiones internacional», variante «Fines comerciales=Sin»):
+    // sin fines comerciales el resumen no muestra la representación ante Aduana.
+    ...(row.commercial
+      ? [['Representación ante Aduana', d.customsRepresentation ? 'Sí · sin costo' : `No · ${money(shipmentCost(row).representationCost)}`] as [string, string]]
+      : []),
   ]
   return (
     <aside className={styles.summary} aria-label="Resumen">
