@@ -86,8 +86,8 @@ const GIFT_DETAILS: ShipmentDetails = {
   // D-38: destino con Zonos y sin fines comerciales → el contenido se declara en Zonos,
   // no hay artículos cargados en Correo (Gestionar: «Artículos: Se declara en Zonos», sin tabla).
   articles: [],
-  // PM-34 (17/12/2026): 40 × 35 × 30 (suma 105). Peso volumétrico 7 kg < 12 kg: el precio no cambia.
-  measures: '40 × 35 × 30 cm',
+  // D-62 (21/12/2026): 40 × 20 × 10 (lado más largo + perímetro = 100 cm). Peso volumétrico 1,3 kg < 12 kg: el precio no cambia.
+  measures: '40 × 20 × 10 cm',
   weightKg: 12,
   customsRepresentation: true,
 }
@@ -101,7 +101,7 @@ const COMMERCIAL_DETAILS: ShipmentDetails = {
     { name: 'Poncho de lana', code: '62.14', quantity: 3, unitPriceUsd: 80, unitWeightKg: 2, origin: 'AR' },
     { name: 'Yerba mate (1 kg)', code: '09.03', quantity: 3, unitPriceUsd: 15, unitWeightKg: 1, origin: 'BR' },
   ],
-  measures: '40 × 35 × 30 cm',
+  measures: '40 × 20 × 10 cm',
   weightKg: 12,
   customsRepresentation: true,
 }
@@ -229,7 +229,7 @@ const FIGMA_ROWS: readonly InternationalShipmentRow[] = [
 ]
 
 // v6 (15/12/2026): D-38, filas sin Zonos y estados nuevos; la clave nueva descarta lo guardado antes.
-const STORAGE_KEY = 'micorreo-maqueta:envios-internacionales:v14'
+const STORAGE_KEY = 'micorreo-maqueta:envios-internacionales:v15'
 const listeners = new Set<() => void>()
 
 function load(): readonly InternationalShipmentRow[] {

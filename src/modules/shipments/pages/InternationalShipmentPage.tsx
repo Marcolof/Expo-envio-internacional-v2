@@ -39,7 +39,7 @@ import { DestinatarioFields } from '../components/DestinatarioFields'
 import type { DestinatarioValues } from '../components/DestinatarioFields'
 import { DestinoFields } from '../components/DestinoFields'
 import { PostalServiceCard } from '../components/PostalServiceCard'
-import { PACKAGE_MAX_WEIGHT_KG, exceedsInternationalMeasures, serviceAvailability } from '../rules/serviceAvailability'
+import { PACKAGE_MAX_WEIGHT_KG, internationalMeasuresExceeded, serviceAvailability } from '../rules/serviceAvailability'
 import { ARTICLE_KIND_TEXT, articleTotalPriceUsd, articleTotalWeightKg } from '../types/article.types'
 import type { ArticleKind, DeclaredArticle } from '../types/article.types'
 import { POSTAL_SERVICE_DELIVERY_TIMES, POSTAL_SERVICE_LABELS } from '../types/shipment.types'
@@ -135,9 +135,13 @@ interface DeclarationBlock {
  */
 const PACKAGE_LIGHTER_THAN_CONTENT_ERROR =
   'El peso total del paquete incluye el contenido y el embalaje. No puede ser menor al peso total del contenido declarado. Revisá el peso ingresado para continuar.'
-/** PM-34 (17/12/2026): suma de los lados hasta 105 cm y ningún lado de más de 90 cm. */
-const PACKAGE_MEASURES_ERROR =
-  'El paquete supera las medidas máximas para envíos internacionales: la suma de largo, ancho y alto puede ser de hasta 105 cm y ningún lado puede medir más de 90 cm. Si excede estas medidas, Correo Argentino rechazará el paquete. Revisá las dimensiones ingresadas para continuar.'
+/** D-62 (21/12/2026): textos de DEV QA, uno por regla (lado más largo; lado más largo más el perímetro). */
+const PACKAGE_MEASURES_CONSEQUENCE =
+  'Si excede estas medidas, Correo Argentino rechazará el paquete y no podrá ser enviado. Revisá las dimensiones ingresadas para continuar.'
+const PACKAGE_MEASURES_ERRORS = {
+  LONGEST_SIDE: `El lado más largo debe ser menor o igual a 90 cm. ${PACKAGE_MEASURES_CONSEQUENCE}`,
+  LENGTH_PLUS_GIRTH: `El lado más largo más el perímetro debe ser menor o igual a 105 cm. ${PACKAGE_MEASURES_CONSEQUENCE}`,
+} as const
 const PACKAGE_WEIGHT_ERROR =
   'El peso del paquete supera el máximo permitido para envíos internacionales. Ingresá un peso de hasta 20 kg para continuar.'
 
@@ -165,13 +169,13 @@ function packageRuleErrors(
   const weight = positiveNumber(packageWeightKg)
   const errors: string[] = []
 
-  // PM-34: el paquete tiene que entrar en las medidas internacionales (L + A + E ≤ 105 cm y
-  // ningún lado > 90 cm). Los límites de Pequeño Paquete (90 / 60 cm, 14 × 9 cm, 2 kg)
+  // D-62: el paquete tiene que entrar en las medidas de EMS de DEV (lado más largo ≤ 90 cm; lado
+  // más largo + perímetro ≤ 105 cm). Los límites de Pequeño Paquete (90 / 60 cm, 14 × 9 cm, 2 kg)
   // se aplican al elegir el servicio en Destino.
   const measuresExceeded =
-    length !== null && width !== null && height !== null && exceedsInternationalMeasures([length, width, height])
+    length !== null && width !== null && height !== null ? internationalMeasuresExceeded([length, width, height]) : null
   const lighterThanContent = weight !== null && weight < declaredContentWeightKg
-  if (measuresExceeded) errors.push(PACKAGE_MEASURES_ERROR)
+  if (measuresExceeded !== null) errors.push(PACKAGE_MEASURES_ERRORS[measuresExceeded])
   if (lighterThanContent) errors.push(PACKAGE_LIGHTER_THAN_CONTENT_ERROR)
   if (weight !== null && weight > PACKAGE_MAX_WEIGHT_KG) errors.push(PACKAGE_WEIGHT_ERROR)
   return errors
@@ -477,8 +481,9 @@ export function InternationalShipmentPage() {
     setZonosContentConfirmed(true)
     {
       setLengthCm('40')
-      setWidthCm('35')
-      setHeightCm('30')
+      // D-62: 40 × 20 × 10 (40 + 2 × 30 = 100 cm, entra en la regla de DEV).
+      setWidthCm('20')
+      setHeightCm('10')
       setPackageWeightKg('12')
     }
     {
