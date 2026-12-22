@@ -172,7 +172,7 @@ export function ArticleAccordionItem({
 
       {thirdPartyAgreement !== undefined && (
         <div className={styles.agreement}>
-          <Alert tone="warning">{THIRD_PARTY_NOTICE}</Alert>
+          {!thirdPartyAgreement.accepted && <Alert tone="warning">{THIRD_PARTY_NOTICE}</Alert>}
           <Checkbox
             id={`third-party-${article.id}`}
             label={THIRD_PARTY_CHECKBOX_LABEL}
