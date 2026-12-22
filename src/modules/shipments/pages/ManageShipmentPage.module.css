@@ -397,7 +397,29 @@
   color: var(--text-body-secondary);
   font-size: 12px;
   font-weight: var(--font-weight-medium);
-  text-transform: uppercase;
+}
+
+/* Figma 16221:36981: «Artículo» toma el ancho libre; el resto, lo justo para su contenido. */
+@media (min-width: 768px) {
+  .zonosTable th:first-child {
+    width: 100%;
+  }
+
+  .zonosTable th:not(:first-child),
+  .zonosTable td:not(:first-child) {
+    white-space: nowrap;
+  }
+}
+
+/* Celular (Figma 16456:50259): la tabla mide 560 px y se desplaza en horizontal. */
+@media (max-width: 767px) {
+  .zonosTableWrap {
+    overflow-x: auto;
+  }
+
+  .zonosTable {
+    min-width: 560px;
+  }
 }
 
 .zonosTable td {

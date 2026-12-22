@@ -246,6 +246,20 @@ function SummaryPanel({ row }: { readonly row: InternationalShipmentRow }) {
   )
 }
 
+/** Códigos de ejemplo con el formato de DEV QA (captura del 22/12/2026, Figma 16221:36981). */
+const SAMPLE_TARIFF_CODES = ['46012100000H', '82041100930R'] as const
+
+/**
+ * Posición arancelaria en «Datos para declarar en Zonos»: completa y sin puntos, como DEV QA.
+ * Los envíos de ejemplo guardan el código corto («42.02»), que también usan el backoffice y la
+ * intervención de terceros (D-66): acá se muestra un código de ejemplo, sin cambiar ese dato.
+ */
+function zonosTariffCode(code: string, index: number): string {
+  if (code === '') return ''
+  const plain = code.replace(/\./g, '')
+  return /^\d{11}[A-Z]$/i.test(plain) ? plain : (SAMPLE_TARIFF_CODES[index % SAMPLE_TARIFF_CODES.length] ?? plain)
+}
+
 export function ManageShipmentPage() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -375,9 +389,9 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   // PAQ-04: el peso volumétrico solo se informa en los servicios que lo usan (EMS Paquetería).
   const VOLUMETRIC = cost.usesVolumetric && cost.volumetricKg !== null ? formatWeightKg(cost.volumetricKg) : '-'
   // D-38: con Zonos y sin fines comerciales no hay artículos en Correo → no hay tabla «Datos para declarar».
-  const zonosItems = [...details.articles, ...(largeArticleList && !contentDeclaredInZonos(row) ? LARGE_ARTICLE_LIST : [])].map((a) => ({
+  const zonosItems = [...details.articles, ...(largeArticleList && !contentDeclaredInZonos(row) ? LARGE_ARTICLE_LIST : [])].map((a, index) => ({
     name: a.name,
-    code: a.code,
+    code: zonosTariffCode(a.code, index),
     qty: `${a.quantity} u.`,
     value: formatUsd(a.unitPriceUsd),
     origin: 'origin' in a && a.origin !== undefined && a.origin !== '' ? countryName(a.origin) : '-',
@@ -744,7 +758,13 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                     <thead ref={trackZonosHeadHeight}>
                       <tr>
                         <th>Artículo</th>
-                        {showZonosCode && <th>Posición arancelaria</th>}
+                        {showZonosCode && (
+                          <th>
+                            Posición
+                            <br />
+                            arancelaria
+                          </th>
+                        )}
                         <th>Cantidad</th>
                         <th>Valor unitario</th>
                         {showZonosOrigin && <th>Hecho en</th>}
