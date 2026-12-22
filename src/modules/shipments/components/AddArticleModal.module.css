@@ -107,6 +107,14 @@
   width: 100%;
 }
 
+/* Paso 2: Error Box de ARCA arriba de los botones. */
+.footerWithError {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  width: 100%;
+}
+
 /* D-40: total del modal sin fines comerciales («Total: USD 0,00 · 0,000 kg»). */
 .simpleTotal {
   margin: 0;

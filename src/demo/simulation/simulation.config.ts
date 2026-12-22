@@ -137,6 +137,51 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
     ],
   },
   {
+    // 22/12/2026 (Figma 17323:68719): peso y medidas según el servicio más grande que admite el país.
+    id: 'servicios-destino',
+    title: 'Servicios postales · destino',
+    controls: [
+      {
+        id: 'serviciosDestino',
+        type: 'select',
+        label: 'Servicios que admite el país',
+        options: [
+          { value: 'todos', label: 'EMS Paquetería y Pequeño Paquete (hasta 20 kg)' },
+          { value: 'solo-pequeno', label: 'Solo Pequeño Paquete (hasta 2 kg)' },
+        ],
+        defaultValue: 'todos',
+        routes: ['/internacional'],
+        steps: ['DECLARACION', 'PAQUETE', 'ORIGEN', 'DESTINO'],
+        howToTest:
+          'Sin fines comerciales, con Regalo o Ayuda familiar. Con «Solo Pequeño Paquete», Declaración y Paquete validan hasta 2 kg, suma de lados hasta 90 cm y lado más largo hasta 60 cm (probá 62 × 20 × 15). Para ver el límite en Declaración, elegí un destino sin Zonos, como Uruguay.',
+        ready: true,
+      },
+    ],
+  },
+  {
+    // 22/12/2026 (Figma 17307:60780): códigos informados por desarrollo.
+    id: 'arca-posicion',
+    title: 'ARCA · posición arancelaria',
+    controls: [
+      {
+        id: 'arcaPosicion',
+        type: 'select',
+        label: 'Respuesta de ARCA',
+        options: [
+          { value: 'ok', label: 'Posición aceptada' },
+          { value: 'no-enviable', label: 'Rechazada: el artículo no se puede enviar (50160, 50162)' },
+          { value: 'invalida', label: 'Rechazada: posición inválida (50135)' },
+        ],
+        defaultValue: 'ok',
+        routes: ['/internacional'],
+        steps: ['DECLARACION'],
+        howToTest:
+          'Con fines comerciales: abrí «Agregar artículo», completá los datos y tocá «Agregar». Se rechaza la primera posición que cargues y el artículo no se agrega; con otra posición, pasa. El aviso con aceptación (50161) se ve sin este control, con yerba mate.',
+        ready: true,
+      },
+    ],
+  },
+  {
     id: 'zonos-articulos',
     title: 'Zonos · artículos',
     controls: [

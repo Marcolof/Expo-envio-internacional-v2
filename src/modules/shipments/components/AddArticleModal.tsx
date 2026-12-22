@@ -8,6 +8,7 @@ import {
   limitWeightDecimals,
 } from '@/shared/lib/formatCurrency'
 import { EXPORT_DUTY_USD } from '../rules/shipmentCost'
+import { ErrorBox } from '@/shared/ui/Alert'
 import { Button } from '@/shared/ui/Button'
 import { Input } from '@/shared/ui/Input'
 import { Modal } from '@/shared/ui/Modal'
@@ -41,6 +42,11 @@ export interface AddArticleModalProps {
    * paso 2 y conserva la posición arancelaria, salvo que el usuario elija otra en el paso 1.
    */
   readonly editing?: DeclaredArticle | null
+  /**
+   * Con fines comerciales: respuesta de ARCA sobre la posición arancelaria al agregar o guardar
+   * (Figma 17307:60780). Devuelve el mensaje de rechazo, o `null` si la posición se acepta.
+   */
+  readonly validateTariffCode?: (harmonizedCode: string) => string | null
 }
 
 /** D-56: texto de ayuda de «Descripción del artículo» en el paso 2, con el aviso de responsabilidad. */
@@ -94,6 +100,7 @@ export function AddArticleModal({
   commercial = false,
   maxWeightKg = 20,
   editing = null,
+  validateTariffCode,
 }: AddArticleModalProps) {
   const text = ARTICLE_KIND_TEXT[kind]
   const simple = !commercial
@@ -102,6 +109,8 @@ export function AddArticleModal({
   /** PM-16: posición arancelaria del artículo que se edita, mientras no se elija otra. */
   const [keptCode, setKeptCode] = useState<string | null>(null)
   const [step, setStep] = useState<1 | 2>(1)
+  /** Rechazo de ARCA: Error Box al pie del paso 2. */
+  const [tariffError, setTariffError] = useState<string | null>(null)
   /**
    * Descripción del artículo: es el nombre que se ve en la tarjeta, el resumen y los envíos.
    * Con fines comerciales se pide en el paso 2, después de la posición arancelaria (D-56, 18/12/2026).
@@ -138,6 +147,7 @@ export function AddArticleModal({
 
   const reset = () => {
     setStep(1)
+    setTariffError(null)
     setDescription('')
     setQuery('')
     setTypedDescription('')
@@ -392,41 +402,27 @@ export function AddArticleModal({
 
   const handleAdd = () => {
     if (!canAdd) return
-    if (manual) {
-      if (!manualValid) return
-      onSubmit({
-        description: description.trim(),
-        harmonizedCode: manualCode,
-        quantity: qty,
-        unitPriceUsd: price,
-        unitWeightKg: weight,
-        countryOfOrigin: asksOrigin ? countryOfOrigin : '',
-      })
-      handleClose()
-      return
-    }
-    if (usingKept && keptCode !== null) {
-      onSubmit({
-        description: description.trim(),
-        harmonizedCode: keptCode,
-        quantity: qty,
-        unitPriceUsd: price,
-        unitWeightKg: weight,
-        countryOfOrigin: asksOrigin ? countryOfOrigin : '',
-      })
-      handleClose()
-      return
-    }
-    if (selectedLeaf === null || chosen === null) return
+    if (manual && !manualValid) return
+    const harmonizedCode = manual ? manualCode : usingKept ? keptCode : selectedLeaf?.code
+    if (harmonizedCode === undefined || harmonizedCode === null) return
+    // ARCA valida la posición al agregar o guardar: si la rechaza, el modal queda abierto con los datos.
+    const rejection = validateTariffCode?.(harmonizedCode) ?? null
+    setTariffError(rejection)
+    if (rejection !== null) return
     onSubmit({
       description: description.trim(),
-      harmonizedCode: selectedLeaf.code,
+      harmonizedCode,
       quantity: qty,
       unitPriceUsd: price,
       unitWeightKg: weight,
       countryOfOrigin: asksOrigin ? countryOfOrigin : '',
     })
     handleClose()
+  }
+
+  const handleBackToTariff = () => {
+    setTariffError(null)
+    setStep(1)
   }
 
   const footer =
@@ -440,13 +436,16 @@ export function AddArticleModal({
         </Button>
       </div>
     ) : (
-      <div className={styles.footer}>
-        <Button variant="secondary" fullWidth onClick={() => setStep(1)}>
-          Atrás
-        </Button>
-        <Button variant="primary" fullWidth disabled={!canAdd} onClick={handleAdd}>
-          {submitLabel}
-        </Button>
+      <div className={styles.footerWithError}>
+        <ErrorBox errors={tariffError === null ? [] : [tariffError]} />
+        <div className={styles.footer}>
+          <Button variant="secondary" fullWidth onClick={handleBackToTariff}>
+            Atrás
+          </Button>
+          <Button variant="primary" fullWidth disabled={!canAdd} onClick={handleAdd}>
+            {submitLabel}
+          </Button>
+        </div>
       </div>
     )
 

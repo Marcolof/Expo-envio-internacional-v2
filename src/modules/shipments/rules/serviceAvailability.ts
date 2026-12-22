@@ -47,9 +47,38 @@ export interface ServiceAvailability {
   readonly disabledReason: string | null
 }
 
-/** D-64: medidas máximas para envíos internacionales. */
-export function exceedsInternationalMeasures(sides: readonly [number, number, number]): boolean {
-  return sides.reduce((sum, s) => sum + s, 0) > MAX_SIDES_SUM_CM || Math.max(...sides) > MAX_SIDE_CM
+export interface PackageLimits {
+  readonly maxWeightKg: number
+  readonly maxSidesSumCm: number
+  readonly maxSideCm: number
+}
+
+/**
+ * Límites de peso y medidas (22/12/2026, definición del usuario; Figma `17323:68719`): se valida
+ * contra el servicio más grande que admite el país. Con EMS Paquetería (solo o junto con Pequeño
+ * Paquete), los de EMS; si admite solo Pequeño Paquete, los de Pequeño Paquete.
+ */
+export function packageLimits(onlySmallPacket: boolean): PackageLimits {
+  return onlySmallPacket
+    ? { maxWeightKg: SMALL_PACKET_MAX_KG, maxSidesSumCm: SMALL_PACKET_MAX_SIDES_SUM_CM, maxSideCm: SMALL_PACKET_MAX_SIDE_CM }
+    : { maxWeightKg: PACKAGE_MAX_WEIGHT_KG, maxSidesSumCm: MAX_SIDES_SUM_CM, maxSideCm: MAX_SIDE_CM }
+}
+
+export function exceedsMeasures(sides: readonly [number, number, number], limits: PackageLimits): boolean {
+  return sides.reduce((sum, s) => sum + s, 0) > limits.maxSidesSumCm || Math.max(...sides) > limits.maxSideCm
+}
+
+/**
+ * Qué medidas hay que revisar (borde rojo), en el orden recibido: si la suma supera el máximo, las
+ * tres, porque se puede corregir cualquiera; si no, solo el lado que supera el máximo por sí solo.
+ */
+export function measuresToReview(
+  sides: readonly [number, number, number],
+  limits: PackageLimits,
+): readonly [boolean, boolean, boolean] {
+  const sumExceeded = sides.reduce((sum, s) => sum + s, 0) > limits.maxSidesSumCm
+  const review = (side: number) => sumExceeded || side > limits.maxSideCm
+  return [review(sides[0]), review(sides[1]), review(sides[2])]
 }
 
 function smallPacketMeasuresOk(sides: readonly [number, number, number]): boolean {

@@ -36,11 +36,13 @@ import { addInternationalShipment, updateInternationalShipment, useInternational
 import { COUNTRY_SHIPPING_INFO, UNAVAILABLE_COUNTRIES, countryUsesZonos, rangeFormLabel, rangeSummaryLabel } from '../data/countryShipping'
 import { ArticleAccordionItem } from '../components/ArticleAccordionItem'
 import { THIRD_PARTY_ERROR, requiresThirdPartyAgreement } from '../rules/thirdPartyIntervention'
+import { ARCA_REJECTION_ERROR, isArcaRejection } from '../rules/arcaTariffRejection'
 import { DestinatarioFields } from '../components/DestinatarioFields'
 import type { DestinatarioValues } from '../components/DestinatarioFields'
 import { DestinoFields } from '../components/DestinoFields'
 import { PostalServiceCard } from '../components/PostalServiceCard'
-import { PACKAGE_MAX_WEIGHT_KG, exceedsInternationalMeasures, serviceAvailability } from '../rules/serviceAvailability'
+import { DOCUMENT_CATEGORY, exceedsMeasures, measuresToReview, packageLimits, serviceAvailability } from '../rules/serviceAvailability'
+import type { PackageLimits } from '../rules/serviceAvailability'
 import { ARTICLE_KIND_TEXT, articleTotalPriceUsd, articleTotalWeightKg } from '../types/article.types'
 import type { ArticleKind, DeclaredArticle } from '../types/article.types'
 import { POSTAL_SERVICE_DELIVERY_TIMES, POSTAL_SERVICE_LABELS } from '../types/shipment.types'
@@ -137,10 +139,10 @@ interface DeclarationBlock {
 const PACKAGE_LIGHTER_THAN_CONTENT_ERROR =
   'El peso total del paquete incluye el contenido y el embalaje. No puede ser menor al peso total del contenido declarado. Revisá el peso ingresado para continuar.'
 /** D-64 (21/12/2026): texto de la PM, un solo mensaje para las dos reglas de medidas. */
-const PACKAGE_MEASURES_ERROR =
-  'Las medidas ingresadas exceden los límites para envíos internacionales. La suma del largo, ancho y alto no puede superar los 105 cm, y el lado más largo debe ser menor o igual a 90 cm. Si excede estas medidas, Correo Argentino rechazará el paquete y no podrá ser enviado. Revisá las dimensiones ingresadas para continuar.'
-const PACKAGE_WEIGHT_ERROR =
-  'El peso del paquete supera el máximo permitido para envíos internacionales. Ingresá un peso de hasta 20 kg para continuar.'
+const packageMeasuresError = (limits: PackageLimits, destinationText: string) =>
+  `Las medidas ingresadas exceden los límites para envíos internacionales${destinationText}. La suma del largo, ancho y alto no puede superar los ${limits.maxSidesSumCm} cm, y el lado más largo debe ser menor o igual a ${limits.maxSideCm} cm. Si excede estas medidas, Correo Argentino rechazará el paquete y no podrá ser enviado. Revisá las dimensiones ingresadas para continuar.`
+const packageWeightError = (limits: PackageLimits, destinationText: string) =>
+  `El peso del paquete supera el máximo permitido para envíos internacionales${destinationText}. Ingresá un peso de hasta ${limits.maxWeightKg} kg para continuar.`
 
 /** Valor numérico positivo de un input, o null si está vacío o no es válido. */
 function positiveNumber(value: string): number | null {
@@ -159,6 +161,9 @@ function packageRuleErrors(
   heightCm: string,
   packageWeightKg: string,
   declaredContentWeightKg: number,
+  limits: PackageLimits,
+  measuresError: string,
+  weightError: string,
 ): string[] {
   const length = positiveNumber(lengthCm)
   const width = positiveNumber(widthCm)
@@ -166,23 +171,19 @@ function packageRuleErrors(
   const weight = positiveNumber(packageWeightKg)
   const errors: string[] = []
 
-  // D-64: el paquete tiene que entrar en las medidas internacionales (L + A + E ≤ 105 cm y lado
-  // más largo ≤ 90 cm). Los límites de Pequeño Paquete (90 / 60 cm, 14 × 9 cm, 2 kg)
-  // se aplican al elegir el servicio en Destino.
+  // Los límites son los del servicio más grande que admite el país (ver `packageLimits`). Si admite
+  // EMS, los de Pequeño Paquete se aplican al elegir el servicio en Destino.
   const measuresExceeded =
-    length !== null && width !== null && height !== null && exceedsInternationalMeasures([length, width, height])
+    length !== null && width !== null && height !== null && exceedsMeasures([length, width, height], limits)
   const lighterThanContent = weight !== null && weight < declaredContentWeightKg
-  if (measuresExceeded) errors.push(PACKAGE_MEASURES_ERROR)
+  if (measuresExceeded) errors.push(measuresError)
   if (lighterThanContent) errors.push(PACKAGE_LIGHTER_THAN_CONTENT_ERROR)
-  if (weight !== null && weight > PACKAGE_MAX_WEIGHT_KG) errors.push(PACKAGE_WEIGHT_ERROR)
+  if (weight !== null && weight > limits.maxWeightKg) errors.push(weightError)
   return errors
 }
 
 /** Formato mínimo de email (FV-12: el error de formato va a la Error Box). */
 const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-/** Peso máximo del envío en el estado inicial de Figma (11695:15224). */
-const MAX_SHIPMENT_WEIGHT_KG = 20
 
 function InfoIcon() {
   return (
@@ -271,8 +272,12 @@ export function InternationalShipmentPage() {
   const arcaValidated = useSimulated<boolean>('arcaValidado')
   const accountHasCuit = accountType === 'empresa'
   const contentCheck = useSimulated<string>('zonosArticulos')
+  /** Respuesta simulada de ARCA sobre la posición arancelaria (Figma 17307:60780). */
+  const arcaTariffResponse = useSimulated<string>('arcaPosicion')
   /** D-38: el panel puede forzar el flujo con Zonos o sin Zonos (en el producto lo define el país). */
   const zonosDestino = useSimulated<string>('zonosDestino')
+  /** El panel puede simular un país que admite solo Pequeño Paquete. */
+  const serviciosDestino = useSimulated<string>('serviciosDestino')
   useEffect(
     () => () => {
       if (arcaTimer.current !== null) window.clearTimeout(arcaTimer.current)
@@ -283,6 +288,8 @@ export function InternationalShipmentPage() {
   const [declarationAccepted, setDeclarationAccepted] = useState(false)
   /** D-66: acuerdos aceptados de posiciones con intervención de terceros, por artículo y posición. */
   const [acceptedAgreements, setAcceptedAgreements] = useState<readonly string[]>([])
+  /** Posición que ARCA rechazó en el modal «Agregar artículo»: con otra posición, el artículo se agrega. */
+  const [arcaRejectedCode, setArcaRejectedCode] = useState<string | null>(null)
   /** D-38: sin fines comerciales y con Zonos, el usuario confirma que declara el contenido en Zonos. */
   const [zonosContentConfirmed, setZonosContentConfirmed] = useState(false)
   /** Figma 11695:15658: categoría elegida mientras hay artículos cargados (espera confirmación). */
@@ -327,7 +334,18 @@ export function InternationalShipmentPage() {
     const h = positiveNumber(heightCm)
     return l !== null && w !== null && h !== null ? [l, w, h] : null
   })()
-  const visibleServices = INTERNATIONAL_SERVICES.map((service) => ({
+  /**
+   * País que admite solo Pequeño Paquete (22/12/2026, Figma `17323:68719`). En el producto lo define
+   * el país; acá lo fuerza el panel. Pequeño Paquete no aplica a fines comerciales ni a Documento (D-25).
+   */
+  const onlySmallPacket = serviciosDestino === 'solo-pequeno' && !commercial && category !== DOCUMENT_CATEGORY
+  const limits = packageLimits(onlySmallPacket)
+  const measuresError = packageMeasuresError(limits, onlySmallPacket ? ' a este destino' : '')
+  const weightError = packageWeightError(limits, onlySmallPacket ? ' a este destino' : '')
+  const destinationServices = onlySmallPacket
+    ? INTERNATIONAL_SERVICES.filter((service) => service === 'PEQUENO_PAQUETE')
+    : INTERNATIONAL_SERVICES
+  const visibleServices = destinationServices.map((service) => ({
     service,
     ...serviceAvailability(service, {
       category,
@@ -354,7 +372,7 @@ export function InternationalShipmentPage() {
   const totalArticles = articles.reduce((sum, article) => sum + article.quantity, 0)
   const totalValueUsd = articles.reduce((sum, article) => sum + articleTotalPriceUsd(article), 0)
   const totalWeightKg = articles.reduce((sum, article) => sum + articleTotalWeightKg(article), 0)
-  const overWeight = totalWeightKg > MAX_SHIPMENT_WEIGHT_KG
+  const overWeight = totalWeightKg > limits.maxWeightKg
 
   /** D-42 (16/12/2026): en internacional solo se ofrecen sucursales con asiento aduanero, pese lo que pese. */
   const originBranchOptions = branchesByProvince(originProvinceCode, true)
@@ -455,6 +473,7 @@ export function InternationalShipmentPage() {
     // sin fines sin Zonos (panel «Siempre sin Zonos») → Uruguay, con artículos.
     const demoCountry = isCommercial ? 'US' : zonosDestino === 'sin' ? 'UY' : 'ES'
     const demo = DEMO_DESTINATIONS[demoCountry]
+    const demoSmallPacket = !isCommercial && serviciosDestino === 'solo-pequeno'
     setCountry(demoCountry)
     setCommercial(isCommercial)
     setCategory(isCommercial ? COMMERCIAL_CATEGORY : 'REGALO')
@@ -466,7 +485,7 @@ export function InternationalShipmentPage() {
         harmonizedCode: isCommercial ? '6109.10.00.110Y' : '',
         quantity: 3,
         unitPriceUsd: 40,
-        unitWeightKg: 1,
+        unitWeightKg: demoSmallPacket ? 0.4 : 1,
         countryOfOrigin: 'AR',
       },
     ])
@@ -477,7 +496,7 @@ export function InternationalShipmentPage() {
       // Ejemplo 40 × 20 × 10 (suma 70 cm): entra en las medidas internacionales.
       setWidthCm('20')
       setHeightCm('10')
-      setPackageWeightKg('12')
+      setPackageWeightKg(demoSmallPacket ? '1.5' : '12')
     }
     {
       setOriginRemitenteId(SAVED_ORIGIN_ADDRESSES[0]?.value ?? '-1')
@@ -501,7 +520,7 @@ export function InternationalShipmentPage() {
       setDestinationStreet(demo.street)
       setDestinationStreetNumber(demo.number)
       setDestinationAddressLines([demo.line])
-      setSelectedService('EMS_PAQUETERIA')
+      setSelectedService(demoSmallPacket ? 'PEQUENO_PAQUETE' : 'EMS_PAQUETERIA')
       setCustomsRepresentation(true)
     }
   }
@@ -527,6 +546,7 @@ export function InternationalShipmentPage() {
 
   /** Vuelve todos los campos del alta a su valor inicial (switch del panel apagado). */
   const clearDemoData = () => {
+    setArcaRejectedCode(null)
     setCommercialBlock(null)
     setCountry('-1')
     setCommercial(false)
@@ -564,6 +584,9 @@ export function InternationalShipmentPage() {
     clearDemoData,
   )
 
+  // Al cambiar la respuesta en el panel, se vuelve a consultar al agregar un artículo.
+  useEffect(() => setArcaRejectedCode(null), [arcaTariffResponse])
+
   /** Bloqueos del paso 1 según Figma, en orden de prioridad. */
   const declarationBlock: DeclarationBlock | null = (() => {
     if (countryUnavailable) {
@@ -582,14 +605,23 @@ export function InternationalShipmentPage() {
     }
     // PM-25 (16/12/2026): sin límite de unidades por artículo, al menos por ahora.
     // Figma 11739:25379 (brecha 1.17, 18/12/2026): texto de Figma y DEV, peso total en rojo, CTA activo.
-    if (totalWeightKg > MAX_SHIPMENT_WEIGHT_KG) {
+    if (totalWeightKg > limits.maxWeightKg) {
       return {
-        message: `Tus artículos declarados superan el límite de peso de ${MAX_SHIPMENT_WEIGHT_KG} kg. Ajustá los pesos ingresados para continuar.`,
+        message: `Tus artículos declarados superan el límite de peso de ${limits.maxWeightKg} kg${onlySmallPacket ? ' para este destino' : ''}. Ajustá los pesos ingresados para continuar.`,
         keepCtaEnabled: true,
       }
     }
     return null
   })()
+
+  const arcaRejection = commercial && isArcaRejection(arcaTariffResponse) ? arcaTariffResponse : null
+  /** Respuesta de ARCA al agregar o guardar un artículo. La maqueta rechaza la primera posición que se intenta. */
+  const validateTariffCode = (harmonizedCode: string): string | null => {
+    if (arcaRejection === null) return null
+    if (arcaRejectedCode !== null && arcaRejectedCode !== harmonizedCode) return null
+    setArcaRejectedCode(harmonizedCode)
+    return ARCA_REJECTION_ERROR[arcaRejection]
+  }
 
   /* --- Validación de formularios (regla FV v0.2, global) -----------------------
    * Al salir de un campo vacío: solo texto de soporte. Al presionar Siguiente / Guardar:
@@ -616,7 +648,11 @@ export function InternationalShipmentPage() {
           commercial && !declarationAccepted && 'Debés aceptar la Declaración Jurada para continuar.',
           // D-66 (21/12/2026): posición arancelaria con intervención de terceros organismos, sin aceptar el acuerdo.
           commercial &&
-            articles.some((article) => needsAgreement(article) && !acceptedAgreements.includes(agreementKey(article))) &&
+            articles.some(
+              (article) =>
+                needsAgreement(article) &&
+                !acceptedAgreements.includes(agreementKey(article)),
+            ) &&
             THIRD_PARTY_ERROR,
           // PEI-294: artículos guardados antes del cambio, sin «Hecho en» (a confirmar).
           articleKind === 'ARTICLE' &&
@@ -632,8 +668,14 @@ export function InternationalShipmentPage() {
       height: positiveNumber(heightCm) === null ? enterText('el alto') : null,
       weight: positiveNumber(packageWeightKg) === null ? enterText('el peso del paquete') : null,
     },
-    packageRuleErrors(lengthCm, widthCm, heightCm, packageWeightKg, totalWeightKg),
+    packageRuleErrors(lengthCm, widthCm, heightCm, packageWeightKg, totalWeightKg, limits, measuresError, weightError),
   )
+  // Borde rojo solo en los campos a revisar, junto con la Error Box (recién al presionar «Siguiente»).
+  const [reviewLength, reviewWidth, reviewHeight] = packageForm.errors.includes(measuresError)
+    ? measuresToReview([positiveNumber(lengthCm) ?? 0, positiveNumber(widthCm) ?? 0, positiveNumber(heightCm) ?? 0], limits)
+    : [false, false, false]
+  const reviewWeight =
+    packageForm.errors.includes(weightError) || packageForm.errors.includes(PACKAGE_LIGHTER_THAN_CONTENT_ERROR)
 
   const originForm = useFormValidation({
     senderAddress: originRemitenteId === '-1' ? chooseText('un domicilio remitente/depósito') : null,
@@ -1058,7 +1100,7 @@ export function InternationalShipmentPage() {
                           <InfoIcon />
                           Peso máximo (tener en cuenta el peso del embalaje)
                         </span>
-                        <span className={styles.totalValue}>{formatWeightLimitKg(MAX_SHIPMENT_WEIGHT_KG)}</span>
+                        <span className={styles.totalValue}>{formatWeightLimitKg(limits.maxWeightKg)}</span>
                       </div>
                     </div>
 
@@ -1106,6 +1148,7 @@ export function InternationalShipmentPage() {
                       inputMode="decimal"
                       value={lengthCm}
                       {...packageForm.field('length')}
+                      invalid={reviewLength}
                       onChange={(event) => setLengthCm(event.currentTarget.value)}
                     />
                     <Input
@@ -1114,6 +1157,7 @@ export function InternationalShipmentPage() {
                       inputMode="decimal"
                       value={widthCm}
                       {...packageForm.field('width')}
+                      invalid={reviewWidth}
                       onChange={(event) => setWidthCm(event.currentTarget.value)}
                     />
                     <Input
@@ -1122,6 +1166,7 @@ export function InternationalShipmentPage() {
                       inputMode="decimal"
                       value={heightCm}
                       {...packageForm.field('height')}
+                      invalid={reviewHeight}
                       onChange={(event) => setHeightCm(event.currentTarget.value)}
                     />
                   </div>
@@ -1133,6 +1178,7 @@ export function InternationalShipmentPage() {
                     hint="Hasta 3 decimales. Ej.: 3.200"
                     value={packageWeightKg}
                     {...packageForm.field('weight')}
+                    invalid={reviewWeight}
                     onChange={(event) => setPackageWeightKg(limitWeightDecimals(event.currentTarget.value))}
                   />
 
@@ -1142,7 +1188,7 @@ export function InternationalShipmentPage() {
                       Peso máximo (tener en cuenta el peso del embalaje)
                     </span>
                     <span className={cn(styles.totalValue, styles.smallText)}>
-                      {formatWeightLimitKg(PACKAGE_MAX_WEIGHT_KG)}
+                      {formatWeightLimitKg(limits.maxWeightKg)}
                     </span>
                   </div>
 
@@ -1532,8 +1578,9 @@ export function InternationalShipmentPage() {
         }}
         kind={articleKind}
         commercial={commercial}
-        maxWeightKg={MAX_SHIPMENT_WEIGHT_KG}
+        maxWeightKg={limits.maxWeightKg}
         editing={editingArticle}
+        validateTariffCode={validateTariffCode}
         onSubmit={(input) => {
           if (editingArticle !== null) {
             const id = editingArticle.id
