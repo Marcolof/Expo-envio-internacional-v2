@@ -1,0 +1,28 @@
+/* Figma 17340:63590 «Términos y condiciones»: 16 px entre casillas. */
+.terms {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.termsRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-link-accent);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-snug);
+  text-decoration: none;
+}
+
+.more:hover {
+  text-decoration: underline;
+}

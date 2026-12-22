@@ -41,6 +41,7 @@ import { DestinatarioFields } from '../components/DestinatarioFields'
 import type { DestinatarioValues } from '../components/DestinatarioFields'
 import { DestinoFields } from '../components/DestinoFields'
 import { PostalServiceCard } from '../components/PostalServiceCard'
+import { CUSTOMS_REPRESENTATION_ERROR, TERMS_ERROR, TermsAcceptance } from '../components/TermsAcceptance'
 import { DOCUMENT_CATEGORY, exceedsMeasures, measuresToReview, packageLimits, serviceAvailability } from '../rules/serviceAvailability'
 import type { PackageLimits } from '../rules/serviceAvailability'
 import { ARTICLE_KIND_TEXT, articleTotalPriceUsd, articleTotalWeightKg } from '../types/article.types'
@@ -323,6 +324,7 @@ export function InternationalShipmentPage() {
   const [selectedService, setSelectedService] = useState<InternationalService | null>(null)
   const [saveOriginBranch, setSaveOriginBranch] = useState(false)
   const [customsRepresentation, setCustomsRepresentation] = useState(false)
+  const [termsAccepted, setTermsAccepted] = useState(false)
   const { user, featureFlags } = useActiveUser()
 
   const categoryOptions = commercial ? COMMERCIAL_CATEGORIES : NON_COMMERCIAL_CATEGORIES
@@ -522,6 +524,7 @@ export function InternationalShipmentPage() {
       setDestinationAddressLines([demo.line])
       setSelectedService(demoSmallPacket ? 'PEQUENO_PAQUETE' : 'EMS_PAQUETERIA')
       setCustomsRepresentation(true)
+      setTermsAccepted(true)
     }
   }
 
@@ -573,6 +576,7 @@ export function InternationalShipmentPage() {
     setDestinationAddressLines([])
     setSelectedService(null)
     setCustomsRepresentation(false)
+    setTermsAccepted(false)
   }
 
   /** Switch del panel: completa o vacía la pantalla actual sin cambiar de paso. */
@@ -709,10 +713,9 @@ export function InternationalShipmentPage() {
       destinatario.phoneCountryCode === '-1' && chooseText('el código de país del teléfono'),
       emailValue !== '' && !EMAIL_FORMAT.test(emailValue) && 'Revisá el correo electrónico: el formato no es válido.',
       selectedService === null && chooseText('un servicio postal'),
-      // D-23 (02/12/2026): sin aceptar la casilla no se puede guardar. D-54 (18/12/2026, 5.10): texto de DEV.
-      featureFlags.CUSTOMS_REPRESENTATION &&
-        !customsRepresentation &&
-        'Debés aceptar que Correo Argentino realice todos los pasos del servicio de entrega para continuar.',
+      // D-67 (22/12/2026, reemplaza el texto de D-23/D-54): dos aceptaciones obligatorias, con y sin fines comerciales.
+      featureFlags.CUSTOMS_REPRESENTATION && !customsRepresentation && CUSTOMS_REPRESENTATION_ERROR,
+      !termsAccepted && TERMS_ERROR,
     ],
   )
 
@@ -1382,16 +1385,16 @@ export function InternationalShipmentPage() {
                   </div>
                 </section>
 
-                {featureFlags.CUSTOMS_REPRESENTATION && (
-                  <section className={cn(styles.section, styles.narrowSection)}>
-                    <Checkbox
-                      id="customs-representation"
-                      label="Acepto que Correo Argentino realice todos los pasos correspondientes para brindar el servicio de entrega de este envío."
-                      checked={customsRepresentation}
-                      onChange={setCustomsRepresentation}
-                    />
-                  </section>
-                )}
+                <section className={cn(styles.section, styles.narrowSection)}>
+                  <TermsAcceptance
+                    showCustoms={featureFlags.CUSTOMS_REPRESENTATION}
+                    customsAccepted={customsRepresentation}
+                    onCustomsChange={setCustomsRepresentation}
+                    termsAccepted={termsAccepted}
+                    onTermsChange={setTermsAccepted}
+                    errors={destinationForm.errors}
+                  />
+                </section>
 
                 <section className={cn(styles.section, styles.narrowSection)}>
                   {/* El CTA de este paso es «Guardar» del Resumen: la Error Box se desplaza a la vista. */}

@@ -47,6 +47,11 @@
   background-size: 100% 100%;
 }
 
+/* Figma «Términos y condiciones» (17340:63590), estado Error. */
+.input[aria-invalid='true']:not(:checked) {
+  border-color: var(--feedback-danger-strong);
+}
+
 .input:disabled {
   background-color: var(--surface-disabled);
   border-color: var(--border-subtle);

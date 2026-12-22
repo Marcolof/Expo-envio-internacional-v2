@@ -8,6 +8,8 @@ export interface CheckboxProps {
   readonly checked: boolean
   readonly onChange: (checked: boolean) => void
   readonly disabled?: boolean
+  /** Borde rojo: falta aceptar la casilla. */
+  readonly invalid?: boolean
   readonly description?: string
   readonly name?: string
   readonly className?: string
@@ -20,6 +22,7 @@ export function Checkbox({
   checked,
   onChange,
   disabled = false,
+  invalid = false,
   description,
   name,
   className,
@@ -32,6 +35,7 @@ export function Checkbox({
         type="checkbox"
         checked={checked}
         disabled={disabled}
+        aria-invalid={invalid || undefined}
         onChange={(event) => onChange(event.currentTarget.checked)}
         className={cn(styles.input, styles.checkbox)}
       />
