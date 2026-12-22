@@ -246,6 +246,15 @@ function SummaryPanel({ row }: { readonly row: InternationalShipmentRow }) {
   )
 }
 
+/**
+ * Avisos deshabilitados por ahora (pedido del usuario, 22/12/2026; ocultos también en Figma).
+ * Para volver a mostrarlos, pasar a `true`.
+ */
+/** Pago: «Pagá el envío hasta el …» (Figma 16297:37744 con fines y 16297:37904 sin fines). */
+const SHOW_PREPAID_NOTICE: boolean = false
+/** Tributos: «Actualizamos el precio de tu envío» (Figma 16297:38335). */
+const SHOW_REQUOTE_NOTICE: boolean = false
+
 /** Códigos de ejemplo con el formato de DEV QA (captura del 22/12/2026, Figma 16221:36981). */
 const SAMPLE_TARIFF_CODES = ['46012100000H', '82041100930R'] as const
 
@@ -703,7 +712,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
           {view === 'TRIBUTOS' && (
             <section className={styles.section}>
               {/* Cotización vencida (decisión propuesta, Figma 16297:38188). Texto a validar. */}
-              {requotedFrom !== null && (
+              {SHOW_REQUOTE_NOTICE && requotedFrom !== null && (
                 <Alert tone="warning" title="Actualizamos el precio de tu envío">
                   La cotización anterior venció. El nuevo precio es {TOTAL} (antes {money(requotedFrom)}) y lo vas a pagar
                   en el paso Pago.
@@ -856,7 +865,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
           {(view === 'PAGO' || view === 'PAGADO') && (
             <section className={styles.section}>
               {/* Entrada desde «Prepagado en Zonos» (Figma 16297:37616 / 16297:37779). Texto a validar (OPEN-GE-04). */}
-              {view === 'PAGO' && enteredPrepaid && (
+              {SHOW_PREPAID_NOTICE && view === 'PAGO' && enteredPrepaid && (
                 <Alert tone="warning" title={`Pagá el envío hasta el ${addDays(row.date, 5)}`}>
                   Ya registramos tu declaración en Zonos (ID {row.zonosId}). Si no pagás el envío dentro de los 5 días del
                   prepago, Zonos lo anula y vas a tener que declarar de nuevo.
