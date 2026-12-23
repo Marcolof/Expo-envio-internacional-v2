@@ -84,6 +84,12 @@
   min-width: 0;
 }
 
+.rowLabelHelp {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .rowValue {
   flex-shrink: 0;
   color: var(--text-primary);

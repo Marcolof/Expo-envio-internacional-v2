@@ -5,6 +5,8 @@ import { countryName } from '@/shared/lib/worldCountries'
 import { CountryFlag } from './CountryFlag'
 import { ARTICLE_KIND_TEXT, articleTotalPriceUsd, articleTotalWeightKg } from '../types/article.types'
 import type { ArticleKind, DeclaredArticle } from '../types/article.types'
+import { InfoTooltip } from './add-article/AddArticleParts'
+import { THIRD_PARTY_ACCEPTED_HELP } from '../rules/thirdPartyIntervention'
 import styles from './ArticleAccordionItem.module.css'
 
 export interface ArticleAccordionItemProps {
@@ -149,7 +151,10 @@ export function ArticleAccordionItem({
             </div>
             {thirdPartyDeclared && (
               <div className={styles.row}>
-                <span className={styles.rowLabel}>Terceros organismos</span>
+                <span className={cn(styles.rowLabel, styles.rowLabelHelp)}>
+                  Terceros organismos
+                  <InfoTooltip label="Ver la declaración aceptada" text={THIRD_PARTY_ACCEPTED_HELP} />
+                </span>
                 <span className={styles.rowValue}>Aceptada</span>
               </div>
             )}

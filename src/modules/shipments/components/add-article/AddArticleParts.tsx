@@ -50,7 +50,12 @@ export function InfoTooltip({ text, label }: InfoTooltipProps) {
         aria-expanded={open}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => setOpen(true)}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || !open) return
+          event.stopPropagation()
+          setOpen(false)
+        }}
       >
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
           <circle cx="10" cy="10" r="8.5" stroke="currentColor" strokeWidth="1.6" />
@@ -70,7 +75,7 @@ export function InfoTooltip({ text, label }: InfoTooltipProps) {
 /* Desplegable de sugerencias de VUCE (Figma 02 / 02b)                      */
 /* ------------------------------------------------------------------------ */
 
-/** Respuesta de VUCE a la búsqueda (D-41 / FP-16: sin resultados y error). */
+/** Respuesta de VUCE a la búsqueda: sin resultados y error. */
 export type VuceSearchStatus = 'loading' | 'ok' | 'empty' | 'error'
 
 export interface VuceSuggestionListProps {
