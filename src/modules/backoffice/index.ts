@@ -1,6 +1,5 @@
 /**
- * Backoffice internacional (BO Impo-Expo). Definición funcional:
- * `bo-historial-envios-expo.md` en el proyecto de Figma.
+ * Backoffice internacional (BO Impo-Expo).
  */
 export { BackofficeShell } from './layout/BackofficeShell'
 export { BoLoginPage } from './pages/BoLoginPage'

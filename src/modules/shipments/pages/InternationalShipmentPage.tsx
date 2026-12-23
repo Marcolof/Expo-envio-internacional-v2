@@ -35,8 +35,7 @@ import { InternationalInfoModal } from '../modals/InternationalInfoModal'
 import { addInternationalShipment, updateInternationalShipment, useInternationalShipments } from '../store/internationalShipments'
 import { COUNTRY_SHIPPING_INFO, UNAVAILABLE_COUNTRIES, countryUsesZonos, rangeFormLabel, rangeSummaryLabel } from '../data/countryShipping'
 import { ArticleAccordionItem } from '../components/ArticleAccordionItem'
-import { THIRD_PARTY_ERROR, requiresThirdPartyAgreement } from '../rules/thirdPartyIntervention'
-import { ARCA_REJECTION_ERROR, isArcaRejection } from '../rules/arcaTariffRejection'
+import { requiresThirdPartyAgreement } from '../rules/thirdPartyIntervention'
 import { DestinatarioFields } from '../components/DestinatarioFields'
 import type { DestinatarioValues } from '../components/DestinatarioFields'
 import { DestinoFields } from '../components/DestinoFields'
@@ -79,7 +78,7 @@ const STEP_LABELS: Record<InternationalWizardStep, InternationalStep> = {
 }
 
 /**
- * PM-09 (16/12/2026): por ahora solo los dos servicios que mostró DEV. Por detrás, cada servicio
+ * Por ahora solo los dos servicios que mostró DEV. Por detrás, cada servicio
  * agrupa «materiales» (peso, volumen y medidas) y el backend decide cuál aplica: es una regla dinámica.
  * Encomienda Internacional y EMS Documentación quedan fuera.
  */
@@ -96,21 +95,21 @@ const EMPTY_DESTINATARIO: DestinatarioValues = {
 
 
 /**
- * Categorías — Figma DEC-05 (16096:40647 / 16096:40697). Sin fines comerciales:
- * Regalo, Documentos, Ayuda familiar (sin «Muestra comercial», D-25). Con fines comerciales:
+ * Categorías — Figma (16096:40647 / 16096:40697). Sin fines comerciales:
+ * Regalo, Documentos, Ayuda familiar (sin «Muestra comercial»). Con fines comerciales:
  * «Venta de mercadería», única y no editable.
  */
 const NON_COMMERCIAL_CATEGORIES: readonly SelectOption[] = [
   { value: 'REGALO', label: 'Regalo' },
   { value: 'DOCUMENTO', label: 'Documento' },
   { value: 'AYUDA_FAMILIAR', label: 'Ayuda familiar' },
-  // D-25 (03/12/2026): «Muestra comercial» no se ofrece por ahora.
+  // «Muestra comercial» no se ofrece por ahora.
 ]
 
 const COMMERCIAL_CATEGORY = 'MERCADERIA'
 const COMMERCIAL_CATEGORIES: readonly SelectOption[] = [{ value: COMMERCIAL_CATEGORY, label: 'Venta de mercadería' }]
 
-/** DEC-01 (16096:39520) — PENDIENTE: regla a confirmar con la PM. */
+/** Figma 16096:39520. */
 
 /**
  * Dirección de la cuenta para el resumen de Origen (Figma 11695:16283). La maqueta no
@@ -118,12 +117,12 @@ const COMMERCIAL_CATEGORIES: readonly SelectOption[] = [{ value: COMMERCIAL_CATE
  */
 const ACCOUNT_ADDRESS = 'Cuenca 4567, San Martín, Buenos Aires'
 
-/** DEC-04 (16096:40314): duración simulada de la consulta a ARCA. */
+/** Duración simulada de la consulta a ARCA. */
 const ARCA_VALIDATION_MS = 1200
 
 interface DeclarationBlock {
   readonly message: string
-  /** Texto debajo de «Siguiente» (Figma DEC-01 / DEC-06). */
+  /** Texto debajo de «Siguiente» (Figma). */
   readonly actionHint?: string
   /** FV v0.2: el CTA no se deshabilita; «Siguiente» queda activo y no avanza (Figma 11739:25379). */
   readonly keepCtaEnabled?: boolean
@@ -133,13 +132,11 @@ interface DeclarationBlock {
  * Reglas del paso Paquete (doc funcional §6.2 "Medidas", §6.3 "Peso total",
  * §6.4 "Peso máximo"). §6.2 dice "dos de los lados no pueden superar
  * 90 cm × 90 cm": se interpreta como que a lo sumo UN lado puede superar los
- * 90 cm (si dos o más lo superan, no cumple). Interpretación registrada en
- * ANALISIS-FUNCIONAL.md §3.1 para que quede a la vista, no como decisión
- * silenciosa.
+ * 90 cm (si dos o más lo superan, no cumple).
  */
 const PACKAGE_LIGHTER_THAN_CONTENT_ERROR =
   'El peso total del paquete incluye el contenido y el embalaje. No puede ser menor al peso total del contenido declarado. Revisá el peso ingresado para continuar.'
-/** D-64 (21/12/2026): texto de la PM, un solo mensaje para las dos reglas de medidas. */
+/** Texto de la PM, un solo mensaje para las dos reglas de medidas. */
 const packageMeasuresError = (limits: PackageLimits, destinationText: string) =>
   `Las medidas ingresadas exceden los límites para envíos internacionales${destinationText}. La suma del largo, ancho y alto no puede superar los ${limits.maxSidesSumCm} cm, y el lado más largo debe ser menor o igual a ${limits.maxSideCm} cm. Si excede estas medidas, Correo Argentino rechazará el paquete y no podrá ser enviado. Revisá las dimensiones ingresadas para continuar.`
 const packageWeightError = (limits: PackageLimits, destinationText: string) =>
@@ -183,7 +180,7 @@ function packageRuleErrors(
   return errors
 }
 
-/** Formato mínimo de email (FV-12: el error de formato va a la Error Box). */
+/** Formato mínimo de email (el error de formato va a la Error Box). */
 const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function InfoIcon() {
@@ -225,29 +222,25 @@ function PlusIcon() {
  * Reutiliza el layout y los componentes del proyecto; las validaciones se
  * incorporan en una etapa posterior.
  */
-/** Destinos del caso de ejemplo (PM-19, 16/12/2026). */
+/** Destinos del caso de ejemplo. */
 const DEMO_DESTINATIONS = {
   US: { company: 'Houston Imports LLC', dial: '+1', phone: '713 555 0100', email: 'compras@ejemplo.com', province: 'Texas', city: 'Houston', zip: '77002', street: 'Main St', number: '1200', line: 'Suite 4' },
   ES: { company: 'Distribuidora del Plata', dial: '+34', phone: '612 345 678', email: 'destinatario@ejemplo.com', province: 'Madrid', city: 'Madrid', zip: '28009', street: 'Calle de Alcalá', number: '123', line: '4.º B' },
   UY: { company: 'Distribuidora del Plata', dial: '+598', phone: '30 12345678', email: 'destinatario@ejemplo.com', province: 'Montevideo', city: 'Montevideo', zip: '11200', street: 'Av. 18 de Julio', number: '1234', line: 'Apto. 5' },
 } as const
 
-/** D-66: la aceptación vale para el artículo con esa posición; si se edita y cambia la posición, se vuelve a pedir. */
-const agreementKey = (article: DeclaredArticle) => `${article.id}:${article.harmonizedCode}`
-const needsAgreement = (article: DeclaredArticle) => requiresThirdPartyAgreement(article.harmonizedCode)
-
 export function InternationalShipmentPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   /**
-   * D-61 (21/12/2026): «Modificar» de Mis envíos abre el envío guardado (`?modificar=<id>`). El
+   * «Modificar» de Mis envíos abre el envío guardado (`?modificar=<id>`). El
    * Resumen dice «Guardar cambios» y, antes de guardar, se confirma en «¿Guardás los cambios del envío?».
    */
   const [editingId] = useState(() => searchParams.get('modificar'))
   const editingRow = useInternationalShipments().find((r) => r.id === editingId)
   const [confirmChangesOpen, setConfirmChangesOpen] = useState(false)
   const [step, setStep] = useState<InternationalWizardStep>('DECLARACION')
-  /** D-26: paso más avanzado alcanzado; hasta ahí el stepper del Resumen es navegable. */
+  /** Paso más avanzado alcanzado; hasta ahí el stepper del Resumen es navegable. */
   const [reachedStep, setReachedStep] = useState<InternationalWizardStep>('DECLARACION')
   useEffect(() => {
     const order: readonly InternationalWizardStep[] = ['DECLARACION', 'PAQUETE', 'ORIGEN', 'DESTINO']
@@ -265,7 +258,7 @@ export function InternationalShipmentPage() {
   const [validatingCuit, setValidatingCuit] = useState(false)
   const arcaTimer = useRef<number | null>(null)
   /**
-   * D-27 (03/12/2026): tipo de cuenta, desde el panel de la maqueta. Consumidor final (DNI
+   * Tipo de cuenta, desde el panel de la maqueta. Consumidor final (DNI
    * validado en RENAPER) no puede hacer envíos con fines comerciales; empresa (CUIT) puede
    * solo si el CUIT está validado en ARCA.
    */
@@ -275,7 +268,7 @@ export function InternationalShipmentPage() {
   const contentCheck = useSimulated<string>('zonosArticulos')
   /** Respuesta simulada de ARCA sobre la posición arancelaria (Figma 17307:60780). */
   const arcaTariffResponse = useSimulated<string>('arcaPosicion')
-  /** D-38: el panel puede forzar el flujo con Zonos o sin Zonos (en el producto lo define el país). */
+  /** El panel puede forzar el flujo con Zonos o sin Zonos (en el producto lo define el país). */
   const zonosDestino = useSimulated<string>('zonosDestino')
   /** El panel puede simular un país que admite solo Pequeño Paquete. */
   const serviciosDestino = useSimulated<string>('serviciosDestino')
@@ -287,17 +280,15 @@ export function InternationalShipmentPage() {
   )
   const [category, setCategory] = useState('-1')
   const [declarationAccepted, setDeclarationAccepted] = useState(false)
-  /** D-66: acuerdos aceptados de posiciones con intervención de terceros, por artículo y posición. */
-  const [acceptedAgreements, setAcceptedAgreements] = useState<readonly string[]>([])
   /** Posición que ARCA rechazó en el modal «Agregar artículo»: con otra posición, el artículo se agrega. */
   const [arcaRejectedCode, setArcaRejectedCode] = useState<string | null>(null)
-  /** D-38: sin fines comerciales y con Zonos, el usuario confirma que declara el contenido en Zonos. */
+  /** Sin fines comerciales y con Zonos, el usuario confirma que declara el contenido en Zonos. */
   const [zonosContentConfirmed, setZonosContentConfirmed] = useState(false)
   /** Figma 11695:15658: categoría elegida mientras hay artículos cargados (espera confirmación). */
   const [pendingCategory, setPendingCategory] = useState<string | null>(null)
   const [articles, setArticles] = useState<readonly DeclaredArticle[]>([])
   const [isArticleModalOpen, setArticleModalOpen] = useState(false)
-  /** PM-16: artículo que se está editando (null = el modal agrega uno nuevo). */
+  /** Artículo que se está editando (null = el modal agrega uno nuevo). */
   const [editingArticle, setEditingArticle] = useState<DeclaredArticle | null>(null)
 
   const [lengthCm, setLengthCm] = useState('')
@@ -306,7 +297,7 @@ export function InternationalShipmentPage() {
   const [packageWeightKg, setPackageWeightKg] = useState('')
 
   const [originRemitenteId, setOriginRemitenteId] = useState('-1')
-  // PM-06 (17/12/2026): domicilio de devolución, para productos ya entregados que el cliente devuelve.
+  // Domicilio de devolución, para productos ya entregados que el cliente devuelve.
   const [originReturnId, setOriginReturnId] = useState('-1')
   const [originProvinceCode, setOriginProvinceCode] = useState('-1')
   const [originBranchCode, setOriginBranchCode] = useState('-1')
@@ -329,7 +320,7 @@ export function InternationalShipmentPage() {
 
   const categoryOptions = commercial ? COMMERCIAL_CATEGORIES : NON_COMMERCIAL_CATEGORIES
 
-  /** D-25: solo se muestran los servicios que corresponden a la categoría y admiten el peso y las medidas. */
+  /** Solo se muestran los servicios que corresponden a la categoría y admiten el peso y las medidas. */
   const serviceSides = ((): readonly [number, number, number] | null => {
     const l = positiveNumber(lengthCm)
     const w = positiveNumber(widthCm)
@@ -338,7 +329,7 @@ export function InternationalShipmentPage() {
   })()
   /**
    * País que admite solo Pequeño Paquete (22/12/2026, Figma `17323:68719`). En el producto lo define
-   * el país; acá lo fuerza el panel. Pequeño Paquete no aplica a fines comerciales ni a Documento (D-25).
+   * el país; acá lo fuerza el panel. Pequeño Paquete no aplica a fines comerciales ni a Documento.
    */
   const onlySmallPacket = serviciosDestino === 'solo-pequeno' && !commercial && category !== DOCUMENT_CATEGORY
   const limits = packageLimits(onlySmallPacket)
@@ -356,7 +347,7 @@ export function InternationalShipmentPage() {
       sides: serviceSides,
     }),
   })).filter((s) => !s.hidden && s.disabledReason === null)
-  // D-25 (ajuste 03/12): solo se muestran los servicios que cumplen con la categoría, el peso y las medidas.
+  // Solo se muestran los servicios que cumplen con la categoría, el peso y las medidas.
   const selectableServices = visibleServices.map((s) => s.service).join(',')
   useEffect(() => {
     // Si el servicio elegido deja de estar disponible (cambió la categoría, el peso o las medidas), se desmarca.
@@ -376,18 +367,18 @@ export function InternationalShipmentPage() {
   const totalWeightKg = articles.reduce((sum, article) => sum + articleTotalWeightKg(article), 0)
   const overWeight = totalWeightKg > limits.maxWeightKg
 
-  /** D-42 (16/12/2026): en internacional solo se ofrecen sucursales con asiento aduanero, pese lo que pese. */
+  /** En internacional solo se ofrecen sucursales con asiento aduanero, pese lo que pese. */
   const originBranchOptions = branchesByProvince(originProvinceCode, true)
 
   /** País elegido en Declaración, mostrado (no editable) en Destino — doc funcional §8.4. */
   const destinationCountryLabel = COUNTRIES.find((option) => option.value === country)?.label ?? '-'
 
-  /** PEI-107: el país trae su rango geográfico (tabla propia de países). */
+  /** El país trae su rango geográfico (tabla propia de países). */
   const countryInfo = country === '-1' ? undefined : COUNTRY_SHIPPING_INFO[country]
   const countryUnavailable = UNAVAILABLE_COUNTRIES.has(country)
   const categoryLabel = categoryOptions.find((option) => option.value === category)?.label ?? '-'
   /**
-   * D-38 (ambiente QA, 15/12/2026; reemplaza D-18): hay destinos con Zonos y sin Zonos, y la lista
+   * Hay destinos con Zonos y sin Zonos, y la lista
    * es dinámica. Sin fines comerciales y con Zonos, el contenido se declara solo en Zonos: no se
    * cargan artículos acá. Sin Zonos, Correo hace la declaración y necesita los artículos.
    */
@@ -417,14 +408,14 @@ export function InternationalShipmentPage() {
       commercial,
       category: categoryLabel,
       tracking: null,
-      // D-38: con Zonos falta el ID de declaración; sin Zonos se pasa directo al pago.
+      // Con Zonos falta el ID de declaración; sin Zonos se pasa directo al pago.
       status: usesZonos ? 'PENDIENTE_ZONOS' : 'PENDIENTE_PAGO',
       paid: false,
       // Gestionar, el pago y el Éxito muestran los datos reales de este envío.
       details: {
         service: selectedService === null ? '-' : POSTAL_SERVICE_LABELS[selectedService],
         sender: userFullName(user),
-        // D-38: con Zonos y sin fines comerciales, el contenido no se carga en Correo.
+        // Con Zonos y sin fines comerciales, el contenido no se carga en Correo.
         articles: (contentInZonos ? [] : articles).map((article) => ({
           name: article.description,
           code: article.harmonizedCode,
@@ -438,7 +429,7 @@ export function InternationalShipmentPage() {
         customsRepresentation,
       },
     } as const
-    // D-61: al confirmar los cambios se reemplaza el envío (se cancela el link de pago y se recotiza).
+    // Al confirmar los cambios se reemplaza el envío (se cancela el link de pago y se recotiza).
     if (editingRow !== undefined) updateInternationalShipment(editingRow.id, { ...saved, date: editingRow.date })
     else addInternationalShipment(saved)
     navigate('/internacional/envios')
@@ -468,10 +459,10 @@ export function InternationalShipmentPage() {
 
   /** Datos de ejemplo del panel de la maqueta (Figma 11695:15088 y 16077:36396). */
   const applyDemoData = (isCommercial: boolean) => {
-    // Datos de ejemplo (Figma 11695:15088 y 16077:36396). Se completa TODO el alta, no solo hasta el
+    // Datos de ejemplo (Figma 11695:15088 y 16077:36396). Se completa todo el alta, no solo hasta el
     // paso pedido: así, al saltar hacia atrás y volver a avanzar, los pasos siguientes no quedan vacíos.
     setCommercialBlock(null)
-    // PM-19 (16/12/2026): con fines → Estados Unidos; sin fines con Zonos → España (sin artículos, D-38);
+    // Con fines → Estados Unidos; sin fines con Zonos → España (sin artículos);
     // sin fines sin Zonos (panel «Siempre sin Zonos») → Uruguay, con artículos.
     const demoCountry = isCommercial ? 'US' : zonosDestino === 'sin' ? 'UY' : 'ES'
     const demo = DEMO_DESTINATIONS[demoCountry]
@@ -483,7 +474,7 @@ export function InternationalShipmentPage() {
       {
         id: crypto.randomUUID(),
         description: 'Remera de algodón',
-        // D-40: sin fines comerciales no se declara posición arancelaria.
+        // Sin fines comerciales no se declara posición arancelaria.
         harmonizedCode: isCommercial ? '6109.10.00.110Y' : '',
         quantity: 3,
         unitPriceUsd: 40,
@@ -528,7 +519,7 @@ export function InternationalShipmentPage() {
     }
   }
 
-  // D-61: el envío a modificar se abre con datos cargados (de ejemplo, según tenga o no fines comerciales).
+  // El envío a modificar se abre con datos cargados (de ejemplo, según tenga o no fines comerciales).
   useEffect(() => {
     if (editingRow !== undefined) applyDemoData(editingRow.commercial)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -598,16 +589,16 @@ export function InternationalShipmentPage() {
         message: 'El país seleccionado no está disponible para envíos internacionales.',
       }
     }
-    // D-38: con el contenido declarado en Zonos, las reglas de artículos no aplican acá.
+    // Con el contenido declarado en Zonos, las reglas de artículos no aplican acá.
     if (contentInZonos) return null
-    // FP-15 (16/12/2026): Zonos revisa el contenido solo con fines comerciales y destino con Zonos
+    // Zonos revisa el contenido solo con fines comerciales y destino con Zonos
     // (sin fines comerciales con Zonos no se cargan artículos; sin Zonos no hay revisión).
     if (commercial && usesZonos && articles.length > 0 && contentCheck === 'block') {
       return {
         message: `El contenido declarado no está permitido para envíos con destino a ${destinationCountryLabel}. Para continuar, deberás eliminarlo o modificar la declaración del contenido.`,
       }
     }
-    // PM-25 (16/12/2026): sin límite de unidades por artículo, al menos por ahora.
+    // Sin límite de unidades por artículo, al menos por ahora.
     // Figma 11739:25379 (brecha 1.17, 18/12/2026): texto de Figma y DEV, peso total en rojo, CTA activo.
     if (totalWeightKg > limits.maxWeightKg) {
       return {
@@ -618,13 +609,12 @@ export function InternationalShipmentPage() {
     return null
   })()
 
-  const arcaRejection = commercial && isArcaRejection(arcaTariffResponse) ? arcaTariffResponse : null
-  /** Respuesta de ARCA al agregar o guardar un artículo. La maqueta rechaza la primera posición que se intenta. */
-  const validateTariffCode = (harmonizedCode: string): string | null => {
-    if (arcaRejection === null) return null
-    if (arcaRejectedCode !== null && arcaRejectedCode !== harmonizedCode) return null
+  /** Respuesta de ARCA sobre la posición elegida. La maqueta rechaza la primera que se elige. */
+  const isTariffCodeRejected = (harmonizedCode: string): boolean => {
+    if (!commercial || arcaTariffResponse !== 'rechazada') return false
+    if (arcaRejectedCode !== null && arcaRejectedCode !== harmonizedCode) return false
     setArcaRejectedCode(harmonizedCode)
-    return ARCA_REJECTION_ERROR[arcaRejection]
+    return true
   }
 
   /* --- Validación de formularios (regla FV v0.2, global) -----------------------
@@ -636,29 +626,21 @@ export function InternationalShipmentPage() {
       category: category === '-1' ? chooseText('una categoría de envío') : null,
     },
     contentInZonos
-      ? // D-38: con Zonos y sin fines comerciales, el único requisito es confirmar (FV: requiresExplicitAction).
+      ? // Con Zonos y sin fines comerciales, el único requisito es confirmar (FV: requiresExplicitAction).
         [
           !zonosContentConfirmed &&
             (documentsOnly
-              ? // Texto pendiente de confirmar: DEV QA solo mostró el error de la casilla de Zonos.
+              ? // DEV QA solo mostró el error de la casilla de Zonos.
                 'Tenés que confirmar que el envío contiene solo documentos.'
-              : 'Debés confirmar que declararás el contenido en Zonos para continuar.' /* D-54 (18/12/2026, 1.31): texto de DEV. */),
+              : 'Debés confirmar que declararás el contenido en Zonos para continuar.' /* Texto de DEV. */),
         ]
       : [
           articles.length === 0 &&
             (articleKind === 'DOCUMENT' ? 'Tenés que agregar al menos un documento.' : 'Tenés que agregar al menos un artículo.'),
-          // PM-01 (15/12/2026): el check de la Declaración de Exportación Simplificada Postal es solo con fines comerciales.
-          // D-52 (18/12/2026): texto igual a DEV QA.
+          // El check de la Declaración de Exportación Simplificada Postal es solo con fines comerciales.
+          // Texto igual a DEV QA.
           commercial && !declarationAccepted && 'Debés aceptar la Declaración Jurada para continuar.',
-          // D-66 (21/12/2026): posición arancelaria con intervención de terceros organismos, sin aceptar el acuerdo.
-          commercial &&
-            articles.some(
-              (article) =>
-                needsAgreement(article) &&
-                !acceptedAgreements.includes(agreementKey(article)),
-            ) &&
-            THIRD_PARTY_ERROR,
-          // PEI-294: artículos guardados antes del cambio, sin «Hecho en» (a confirmar).
+          // Artículos guardados antes del cambio, sin «Hecho en».
           articleKind === 'ARTICLE' &&
             articles.some((article) => article.countryOfOrigin === '') &&
             'Tenés que indicar dónde se fabricó cada artículo. Editá los que dicen «Falta indicar».',
@@ -688,7 +670,7 @@ export function InternationalShipmentPage() {
     branch: originBranchCode === '-1' ? chooseText('una sucursal de origen') : null,
   })
 
-  // Obligatorios de Destino: Figma no los marca; se toma como supuesto (OPEN-FV-01) nombre,
+  // Obligatorios de Destino: Figma no los marca; se toman como obligatorios nombre,
   // teléfono, correo, ciudad, código postal, calle, altura y servicio postal.
   const emailValue = destinatario.email.trim()
   const destinationForm = useFormValidation(
@@ -696,7 +678,7 @@ export function InternationalShipmentPage() {
       'recipient-full-name': destinatario.fullName.trim() === '' ? enterText('el nombre y apellido') : null,
       'recipient-phone': destinatario.phone.trim() === '' ? enterText('el número de teléfono') : null,
       'recipient-email': emailValue === '' ? enterText('el correo electrónico') : null,
-      // D-57: Provincia / estado es un select y Ciudad se elige de la lista (o se escribe con «Otros»).
+      // Provincia / estado es un select y Ciudad se elige de la lista (o se escribe con «Otros»).
       'destination-province': destinationProvince === '' ? chooseText('la provincia o estado') : null,
       'destination-city':
         destinationProvince === '' || destinationCity.trim() !== ''
@@ -705,7 +687,7 @@ export function InternationalShipmentPage() {
             ? enterText('la ciudad')
             : chooseText('la ciudad'),
       'destination-postal-code': destinationPostalCode.trim() === '' ? enterText('el código postal') : null,
-      // Supuesto: Calle y Altura obligatorias (el proveedor las exige; falta confirmar si hay «sin número»).
+      // Calle y Altura obligatorias: el proveedor las exige.
       'destination-street': destinationStreet.trim() === '' ? enterText('la calle') : null,
       'destination-street-number': destinationStreetNumber.trim() === '' ? enterText('la altura') : null,
     },
@@ -713,7 +695,7 @@ export function InternationalShipmentPage() {
       destinatario.phoneCountryCode === '-1' && chooseText('el código de país del teléfono'),
       emailValue !== '' && !EMAIL_FORMAT.test(emailValue) && 'Revisá el correo electrónico: el formato no es válido.',
       selectedService === null && chooseText('un servicio postal'),
-      // D-67 (22/12/2026, reemplaza el texto de D-23/D-54): dos aceptaciones obligatorias, con y sin fines comerciales.
+      // Dos aceptaciones obligatorias, con y sin fines comerciales.
       featureFlags.CUSTOMS_REPRESENTATION && !customsRepresentation && CUSTOMS_REPRESENTATION_ERROR,
       !termsAccepted && TERMS_ERROR,
     ],
@@ -729,9 +711,9 @@ export function InternationalShipmentPage() {
     { label: 'País', value: country === '-1' ? '-' : destinationCountryLabel },
     { label: 'Rango geográfico', value: countryInfo === undefined ? '-' : rangeSummaryLabel(countryInfo.range) },
     { label: 'Categoría de envío', value: categoryLabel },
-    // D-38 y PM-20 (16/12/2026): con el contenido declarado en Zonos no hay artículos para resumir;
+    // Con el contenido declarado en Zonos no hay artículos para resumir;
     // en todos lados se muestra «Se declara en Zonos» (DEV todavía muestra 0 / USD 0,00 / 0,000 kg).
-    // Documento con Zonos: el Resumen está pendiente de definir; por ahora solo País, Rango y Categoría.
+    // Documento con Zonos: en el Resumen solo País, Rango y Categoría.
     ...(documentsOnly
       ? []
       : contentInZonos
@@ -765,7 +747,7 @@ export function InternationalShipmentPage() {
       label: 'Peso',
       value: Number(packageWeightKg) > 0 ? formatWeightKg(Number(packageWeightKg)) : '-',
     },
-    // D-54 (18/12/2026, 3.1): sin «Peso aforado», como DEV QA.
+    // Sin «Peso aforado», como DEV QA.
   ]
 
   const senderAddressLabel = SAVED_ORIGIN_ADDRESSES.find((o) => o.value === originRemitenteId)?.label
@@ -797,7 +779,7 @@ export function InternationalShipmentPage() {
         [`${destinationStreet.trim()} ${destinationStreetNumber.trim()}`.trim(), ...destinationAddressLines.map((l) => l.trim())]
           .filter((l) => l !== '')
           .join(', ') || '-',
-      // D-55 (18/12/2026, 5.13): Destino en filas, como DEV y Figma 5638:15690.
+      // Destino en filas, como DEV y Figma 5638:15690.
       wrap: true,
     },
   ]
@@ -839,7 +821,7 @@ export function InternationalShipmentPage() {
       })
       return
     }
-    // DEC-04: mientras se consulta ARCA, el interruptor se ve encendido y se avisa.
+    // Mientras se consulta ARCA, el interruptor se ve encendido y se avisa.
     setCommercialBlock(null)
     setValidatingCuit(true)
     arcaTimer.current = window.setTimeout(() => {
@@ -923,7 +905,7 @@ export function InternationalShipmentPage() {
               <button type="button" role="tab" aria-selected="true" className={layout.loadTabActive}>
                 Individual
               </button>
-              {/* D-01: el envío masivo está fuera de alcance (sin tab «Masivo»). */}
+              {/* El envío masivo está fuera de alcance (sin tab «Masivo»). */}
             </div>
           </div>
 
@@ -958,7 +940,7 @@ export function InternationalShipmentPage() {
                     {...declarationForm.field('country')}
                     onChange={(event) => {
                       setCountry(event.currentTarget.value)
-                      // D-57: las provincias y ciudades dependen del país.
+                      // Las provincias y ciudades dependen del país.
                       setDestinationProvince('')
                       setDestinationCity('')
                       setDestinationCityOther(false)
@@ -1015,7 +997,7 @@ export function InternationalShipmentPage() {
 
                     {contentInZonos ? (
                       <>
-                        {/* D-38 (ambiente QA, captura 06:54): el contenido se declara solo en Zonos. */}
+                        {/* El contenido se declara solo en Zonos. */}
                         {documentsOnly ? (
                           <EmptyState title="" iconSrc={fileTextIcon} />
                         ) : (
@@ -1060,19 +1042,7 @@ export function InternationalShipmentPage() {
                             }}
                             defaultOpen={index === articles.length - 1}
                             kind={articleKind}
-                            thirdPartyAgreement={
-                              commercial && needsAgreement(article)
-                                ? {
-                                    accepted: acceptedAgreements.includes(agreementKey(article)),
-                                    onChange: (accepted) =>
-                                      setAcceptedAgreements((current) =>
-                                        accepted
-                                          ? [...current, agreementKey(article)]
-                                          : current.filter((key) => key !== agreementKey(article)),
-                                      ),
-                                  }
-                                : undefined
-                            }
+                            thirdPartyDeclared={commercial && requiresThirdPartyAgreement(article.harmonizedCode)}
                           />
                         ))}
                       </div>
@@ -1088,7 +1058,7 @@ export function InternationalShipmentPage() {
                         <span className={styles.totalValue}>{formatUsd(totalValueUsd)}</span>
                       </div>
                       {commercial && (
-                        // Figma 14459:53985. Regla de cálculo pendiente: se muestra USD 0,00 como en Figma.
+                        // Figma 14459:53985. Se muestra USD 0,00 como en Figma.
                         <div className={styles.totalRow}>
                           <span className={styles.totalLabel}>Derechos de exportación</span>
                           <span className={styles.totalValue}>{formatUsd(0)}</span>
@@ -1107,9 +1077,9 @@ export function InternationalShipmentPage() {
                       </div>
                     </div>
 
-                    {/* D-65 (21/12/2026): sin avisos de Zonos (PRODUCT_COMPLIANCE, INFORMATION, COST). Decisión definitiva de comercial. */}
+                    {/* Sin avisos de Zonos (PRODUCT_COMPLIANCE, INFORMATION, COST). Decisión definitiva de comercial. */}
 
-                    {/* PM-01 (Figma 11695:15258, nota de la PM; decisión del usuario 15/12/2026): solo con fines comerciales. */}
+                    {/* Solo con fines comerciales. */}
                     {commercial && (
                       <Checkbox
                         id="declaration-accepted"
@@ -1143,7 +1113,7 @@ export function InternationalShipmentPage() {
                 <h4 className={styles.sectionTitle}>Medidas del paquete (cm)</h4>
 
                 <div className={cn(styles.fields, styles.packageFields)}>
-                  {/* D-54 (18/12/2026, 3.2): sin «Medidas frecuentes» ni «Guardar medida», como Figma y DEV. */}
+                  {/* Sin «Medidas frecuentes» ni «Guardar medida», como Figma y DEV. */}
                   <div className={formLayout.measuresRow}>
                     <Input
                       id="package-length"
@@ -1276,7 +1246,7 @@ export function InternationalShipmentPage() {
                     <div className={styles.mapPlaceholder} aria-hidden="true" />
                   </div>
 
-                  {/* «Remitente» (Figma 11695:15625): domicilio remitente/depósito; debajo, «Devolución» (PM-06). */}
+                  {/* «Remitente» (Figma 11695:15625): domicilio remitente/depósito; debajo, «Devolución». */}
                   <div className={styles.originLayout}>
                     <div className={styles.fields}>
                       <div className={styles.originSubsection}>
@@ -1295,7 +1265,7 @@ export function InternationalShipmentPage() {
                           onChange={(event) => setOriginRemitenteId(event.currentTarget.value)}
                         />
                       </div>
-                      {/* PM-06 (17/12/2026): «Devolución», como en Direcciones (MIC-009). */}
+                      {/* «Devolución», como en Direcciones (MIC-009). */}
                       <div className={styles.originSubsection}>
                         <h4 className={styles.originSubsectionTitle}>Devolución</h4>
                         <p className={styles.originHint}>Para productos ya entregados que el cliente devuelve.</p>
@@ -1490,7 +1460,7 @@ export function InternationalShipmentPage() {
         </div>
       </div>
 
-      {/* D-27: sin CUIT (consumidor final) → Figma 11695:15656; CUIT sin validar en ARCA → 11695:15657. */}
+      {/* Sin CUIT (consumidor final) → Figma 11695:15656; CUIT sin validar en ARCA → 11695:15657. */}
       <Modal
         isOpen={commercialBlock !== null}
         onClose={() => setCommercialBlock(null)}
@@ -1535,7 +1505,7 @@ export function InternationalShipmentPage() {
         </p>
       </Modal>
 
-      {/* D-61: confirmación al guardar un envío modificado (texto de DEV QA, Figma «Editar envío guardado»). */}
+      {/* Confirmación al guardar un envío modificado (texto de DEV QA, Figma «Editar envío guardado»). */}
       <Modal
         isOpen={confirmChangesOpen}
         onClose={() => setConfirmChangesOpen(false)}
@@ -1583,7 +1553,7 @@ export function InternationalShipmentPage() {
         commercial={commercial}
         maxWeightKg={limits.maxWeightKg}
         editing={editingArticle}
-        validateTariffCode={validateTariffCode}
+        isTariffCodeRejected={isTariffCodeRejected}
         onSubmit={(input) => {
           if (editingArticle !== null) {
             const id = editingArticle.id

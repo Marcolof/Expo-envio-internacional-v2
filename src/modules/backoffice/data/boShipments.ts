@@ -20,8 +20,7 @@ import {
  * El BO lee los MISMOS envíos que Mis envíos de Mi Correo (02/12/2026): todo
  * envío pagado aparece acá con su ID de Zonos, su factura E y su estado. Lo que
  * el cliente no carga (DJEN, LMAN, factura SAP, N° de cliente SAP) se genera de
- * ejemplo a partir del ID del envío. Mapa de datos y decisiones:
- * `mapa-datos-micorreo-bo.md` y `caso-de-ejemplo.md` §7, en el proyecto de Figma.
+ * ejemplo a partir del ID del envío.
  */
 
 export type BoStatus = 'PAGADO' | 'PENDIENTE_FE' | 'VALIDANDO_FE' | 'GENERANDO_TT' | 'CADUCADO'
@@ -108,7 +107,7 @@ export interface BoShipment {
   /**
    * Costos del BO (03/12/2026), con las columnas de la tabla del BO de Figma:
    * servicio postal, tasa de gestión, derecho de exportación, costo de no
-   * representación, cotización USD (BNA billete venta, D-28), IVA (exento) y total. No muestra los
+   * representación, cotización USD (BNA billete venta), IVA (exento) y total. No muestra los
    * tributos ARCA (pregunta abierta BO-C1).
    */
   readonly costs: {
@@ -123,12 +122,12 @@ export interface BoShipment {
   }
 }
 
-/** Tipo de cambio de ejemplo de Mi Correo: BNA billete venta del día hábil anterior (D-28). */
+/** Tipo de cambio de ejemplo de Mi Correo: BNA billete venta del día hábil anterior. */
 export const BO_USD_RATE = EXCHANGE_RATE_ARS_PER_USD
 
 const round3 = (value: number) => Math.round(value * 1000) / 1000
 
-/** D-28: tasa = 2,7 % de los Derechos de Exportación en pesos, solo con fines comerciales; exenta de IVA. */
+/** Tasa = 2,7 % de los Derechos de Exportación en pesos, solo con fines comerciales; exenta de IVA. */
 function boCosts(postal: number, noRepresentation: number, commercial: boolean): BoShipment['costs'] {
   const dutyUsd = commercial ? EXPORT_DUTY_USD : 0
   const duty = round2(dutyUsd * BO_USD_RATE)
@@ -152,7 +151,7 @@ const SENDER_ACCOUNT = {
   returnAddress: 'DEP - Depósito c24 (San Martín 2500)',
 }
 
-/** Destinos y destinatarios del caso de ejemplo (caso-de-ejemplo.md §7), por país. */
+/** Destinos y destinatarios del caso de ejemplo, por país. */
 const DESTINATIONS: Record<string, { readonly destination: Destination; readonly recipient: Recipient }> = {
   Uruguay: {
     destination: {
@@ -272,11 +271,11 @@ export function toBoShipment(row: InternationalShipmentRow): BoShipment {
   /*
    * BO con 1 solo artículo por envío (03/12/2026, pedido del usuario, igual que el
    * Figma del BO). Mi Correo sigue con sus 3 artículos: el recorte es solo del BO.
-   * El peso del paquete pasa a ser el del artículo (sin embalaje, supuesto) y el
+   * El peso del paquete pasa a ser el del artículo (sin embalaje) y el
    * costo se recalcula con ese peso.
    */
   const articles = full.articles.slice(0, 1)
-  // D-38: sin artículos (contenido declarado solo en Zonos) se usa el peso del paquete.
+  // Sin artículos (contenido declarado solo en Zonos) se usa el peso del paquete.
   const weightKg = articles.length === 0 ? full.weightKg : round3(articles.reduce((sum, a) => sum + a.quantity * a.unitWeightKg, 0))
   const declaredUsd = articles.reduce((sum, a) => sum + a.quantity * a.unitPriceUsd, 0)
   const details = { ...full, articles, weightKg }

@@ -6,7 +6,7 @@
  * ramas del flujo sin backend.
  *
  * Fuente: panel de control del HTML de la PM (v2, 26/11) — fuente 3 del orden
- * de verdad (`documentation/ALINEACION-FIGMA-PROTO.md` §1). Se adapta: se quita
+ * de verdad. Se adapta: se quita
  * lo que está fuera de alcance (masivo) y cada control declara en qué pantallas
  * tiene efecto, para que el panel muestre primero lo que sirve donde estás.
  *
@@ -84,7 +84,7 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
     ],
   },
   {
-    // D-27: se muestra arriba de «Recorrer el flujo» (no en «En esta pantalla») y solo en el alta.
+    // Se muestra arriba de «Recorrer el flujo» (no en «En esta pantalla») y solo en el alta.
     id: ACCOUNT_GROUP_ID,
     title: 'Tipo de cuenta',
     controls: [
@@ -115,7 +115,7 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
     ],
   },
   {
-    // D-38 (15/12/2026): hay destinos con Zonos y sin Zonos. La lista es dinámica en el producto.
+    // Hay destinos con Zonos y sin Zonos. La lista es dinámica en el producto.
     id: 'zonos-destino',
     title: 'Zonos · destino',
     controls: [
@@ -159,7 +159,7 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
     ],
   },
   {
-    // 22/12/2026 (Figma 17307:60780): códigos informados por desarrollo.
+    // Figma 17307:60780.
     id: 'arca-posicion',
     title: 'ARCA · posición arancelaria',
     controls: [
@@ -169,14 +169,13 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
         label: 'Respuesta de ARCA',
         options: [
           { value: 'ok', label: 'Posición aceptada' },
-          { value: 'no-enviable', label: 'Rechazada: el artículo no se puede enviar (50160, 50162)' },
-          { value: 'invalida', label: 'Rechazada: posición inválida (50135)' },
+          { value: 'rechazada', label: 'Posición no permitida' },
         ],
         defaultValue: 'ok',
         routes: ['/internacional'],
         steps: ['DECLARACION'],
         howToTest:
-          'Con fines comerciales: abrí «Agregar artículo», completá los datos y tocá «Agregar». Se rechaza la primera posición que cargues y el artículo no se agrega; con otra posición, pasa. El aviso con aceptación (50161) se ve sin este control, con yerba mate.',
+          'Con fines comerciales: abrí «Agregar artículo» y elegí una posición. La primera que elijas se rechaza y no se puede pasar al paso 2; con otra, pasa. La declaración de terceros organismos se ve sin este control, con yerba mate.',
         ready: true,
       },
     ],
@@ -218,7 +217,7 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
         routes: ['/internacional'],
         steps: ['DECLARACION'],
         howToTest:
-          'Con fines comerciales: «Agregar artículo» y escribí 3 letras o más en la descripción. Con error, «Ingresar la posición a mano» pide el código con formato 0000.00.00.000A (D-41, Figma 12804:20392).',
+          'Con fines comerciales: «Agregar artículo» y escribí 3 letras o más en la descripción. Con error, «Ingresar la posición a mano» pide el código con formato 0000.00.00.000A.',
         ready: true,
       },
     ],
@@ -250,7 +249,7 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
         defaultValue: false,
         routes: ['/internacional/envios/'],
         steps: ['TRIBUTOS'],
-        howToTest: 'Gestionar › Tributos con fines comerciales: la tabla «Datos para declarar en Zonos» muestra 5 filas y el resto con scroll. Sin fines comerciales con Zonos no hay tabla: el contenido se declara en Zonos (D-38).',
+        howToTest: 'Gestionar › Tributos con fines comerciales: la tabla «Datos para declarar en Zonos» muestra 5 filas y el resto con scroll. Sin fines comerciales con Zonos no hay tabla: el contenido se declara en Zonos.',
         ready: true,
       },
       {
@@ -301,7 +300,7 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
         label: 'Validación (WSFEXv1 · FEXGetCMP)',
         options: [
           { value: 'ok', label: 'Factura válida' },
-          // PM-28: DEV muestra un solo texto para cualquier rechazo de ARCA.
+          // DEV muestra un solo texto para cualquier rechazo de ARCA.
           { value: 'e1', label: 'ARCA no valida la factura' },
         ],
         defaultValue: 'ok',
@@ -332,7 +331,7 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
         ready: true,
       },
       {
-        // PM-11 (16/12/2026): pantallas de espera de Gestionar (textos propuestos por UX).
+        // Pantallas de espera de Gestionar.
         id: 'esperas',
         type: 'select',
         label: 'Validación de la factura y N° de seguimiento',

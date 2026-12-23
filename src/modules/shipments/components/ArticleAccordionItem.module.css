@@ -135,7 +135,7 @@
   text-decoration: underline;
 }
 
-/* PEI-294: «Hecho en» con bandera, y aviso si falta el dato. */
+/* «Hecho en» con bandera, y aviso si falta el dato. */
 .rowCountry {
   display: inline-flex;
   align-items: center;
@@ -151,12 +151,4 @@
 
 .rowMissing {
   color: var(--feedback-danger-text);
-}
-
-/* D-66: intervención de terceros organismos (Figma, componente Artículo). */
-.agreement {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
 }

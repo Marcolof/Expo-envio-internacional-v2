@@ -5,9 +5,6 @@ import { countryName } from '@/shared/lib/worldCountries'
 import { CountryFlag } from './CountryFlag'
 import { ARTICLE_KIND_TEXT, articleTotalPriceUsd, articleTotalWeightKg } from '../types/article.types'
 import type { ArticleKind, DeclaredArticle } from '../types/article.types'
-import { Alert } from '@/shared/ui/Alert'
-import { Checkbox } from '@/shared/ui/Checkbox'
-import { THIRD_PARTY_CHECKBOX_LABEL, THIRD_PARTY_NOTICE } from '../rules/thirdPartyIntervention'
 import styles from './ArticleAccordionItem.module.css'
 
 export interface ArticleAccordionItemProps {
@@ -18,11 +15,8 @@ export interface ArticleAccordionItemProps {
   readonly defaultOpen?: boolean
   /** "Documento" (doc funcional §5.5) cambia el ícono y el texto de "Eliminar". */
   readonly kind?: ArticleKind
-  /**
-   * D-66 (Figma, propiedad «Intervención de terceros» del componente Artículo): posición arancelaria
-   * con intervención de terceros organismos. Aviso y casilla en la tarjeta, abierta o cerrada.
-   */
-  readonly thirdPartyAgreement?: { readonly accepted: boolean; readonly onChange: (accepted: boolean) => void }
+  /** Se aceptó la declaración de terceros organismos (Figma, «Intervención de terceros» de Artículo). */
+  readonly thirdPartyDeclared?: boolean
 }
 
 /**
@@ -94,7 +88,7 @@ export function ArticleAccordionItem({
   onRemove,
   defaultOpen = false,
   kind = 'ARTICLE',
-  thirdPartyAgreement,
+  thirdPartyDeclared = false,
 }: ArticleAccordionItemProps) {
   const [open, setOpen] = useState(defaultOpen)
   const text = ARTICLE_KIND_TEXT[kind]
@@ -111,14 +105,14 @@ export function ArticleAccordionItem({
       {open && (
         <>
           <div className={styles.rows}>
-            {/* D-40: sin fines comerciales no hay posición arancelaria (DEV todavía muestra la fila vacía). */}
+            {/* Sin fines comerciales no hay posición arancelaria (DEV todavía muestra la fila vacía). */}
             {article.harmonizedCode !== '' && (
               <div className={styles.row}>
                 <span className={styles.rowLabel}>Posición arancelaria</span>
                 <span className={styles.rowValue}>{article.harmonizedCode}</span>
               </div>
             )}
-            {/* PEI-294: país de fabricación. Los documentos no lo llevan. */}
+            {/* País de fabricación. Los documentos no lo llevan. */}
             {kind === 'ARTICLE' && (
               <div className={styles.row}>
                 <span className={styles.rowLabel}>Hecho en</span>
@@ -153,6 +147,12 @@ export function ArticleAccordionItem({
               <span className={styles.rowLabel}>Peso total</span>
               <span className={styles.rowValue}>{formatWeightKg(articleTotalWeightKg(article))}</span>
             </div>
+            {thirdPartyDeclared && (
+              <div className={styles.row}>
+                <span className={styles.rowLabel}>Terceros organismos</span>
+                <span className={styles.rowValue}>Aceptada</span>
+              </div>
+            )}
           </div>
 
           <div className={styles.actions}>
@@ -168,18 +168,6 @@ export function ArticleAccordionItem({
             )}
           </div>
         </>
-      )}
-
-      {thirdPartyAgreement !== undefined && (
-        <div className={styles.agreement}>
-          {!thirdPartyAgreement.accepted && <Alert tone="warning">{THIRD_PARTY_NOTICE}</Alert>}
-          <Checkbox
-            id={`third-party-${article.id}`}
-            label={THIRD_PARTY_CHECKBOX_LABEL}
-            checked={thirdPartyAgreement.accepted}
-            onChange={thirdPartyAgreement.onChange}
-          />
-        </div>
       )}
     </div>
   )

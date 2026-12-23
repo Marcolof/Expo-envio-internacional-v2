@@ -19,7 +19,7 @@ import { AppShell } from './AppShell'
  *   `/checkout`                → "Realizá tu pago" de los envíos ya cotizados.
  *   `/internacional/envios`    → Mis envíos internacional (Figma 15876:37121).
  *   `/internacional/envios/:id/gestionar` → Gestionar: Tributos · Pago · Factura E y Éxito.
- *   `/rotulo/:id`              → rótulo en pestaña nueva, sin layout (D-04).
+ *   `/rotulo/:id`              → rótulo en pestaña nueva, sin layout.
  *   `/backoffice/login`        → Backoffice internacional: login (BO-INT-EXPO-000).
  *   `/backoffice/envios`       → Histórico de envíos Expo (BO-INT-EXPO-107).
  *   `/backoffice/envios/:id`   → Detalle del envío en el BO (mismo ID que Mis envíos).

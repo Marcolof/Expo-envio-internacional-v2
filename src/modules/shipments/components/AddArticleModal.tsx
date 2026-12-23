@@ -8,7 +8,15 @@ import {
   limitWeightDecimals,
 } from '@/shared/lib/formatCurrency'
 import { EXPORT_DUTY_USD } from '../rules/shipmentCost'
-import { ErrorBox } from '@/shared/ui/Alert'
+import { Alert } from '@/shared/ui/Alert'
+import { Checkbox } from '@/shared/ui/Checkbox'
+import { ARCA_REJECTION_BODY, ARCA_REJECTION_TITLE } from '../rules/arcaTariffRejection'
+import {
+  THIRD_PARTY_CHECKBOX_LABEL,
+  THIRD_PARTY_NOTICE_BODY,
+  THIRD_PARTY_NOTICE_TITLE,
+  requiresThirdPartyAgreement,
+} from '../rules/thirdPartyIntervention'
 import { Button } from '@/shared/ui/Button'
 import { Input } from '@/shared/ui/Input'
 import { Modal } from '@/shared/ui/Modal'
@@ -31,25 +39,25 @@ export interface AddArticleModalProps {
   readonly kind?: ArticleKind
   /**
    * Con fines comerciales: dos pasos con VUCE (posición arancelaria) y «Derecho de exportación».
-   * Sin fines comerciales: un solo paso, sin posición arancelaria (D-40, DEV 15/12/2026).
+   * Sin fines comerciales: un solo paso, sin posición arancelaria (DEV).
    */
   readonly commercial?: boolean
   /** Peso máximo del envío (Figma 07). */
   readonly maxWeightKg?: number
   /**
-   * PM-16 (16/12/2026): artículo a editar. El modal se abre con los datos cargados,
+   * Artículo a editar. El modal se abre con los datos cargados,
    * dice «Editar …» y el botón principal es «Guardar». Con fines comerciales abre en el
    * paso 2 y conserva la posición arancelaria, salvo que el usuario elija otra en el paso 1.
    */
   readonly editing?: DeclaredArticle | null
   /**
-   * Con fines comerciales: respuesta de ARCA sobre la posición arancelaria al agregar o guardar
-   * (Figma 17307:60780). Devuelve el mensaje de rechazo, o `null` si la posición se acepta.
+   * Con fines comerciales: respuesta de ARCA sobre la posición arancelaria elegida en el paso 1
+   * (Figma 17307:60780). `true` si la rechaza.
    */
-  readonly validateTariffCode?: (harmonizedCode: string) => string | null
+  readonly isTariffCodeRejected?: (harmonizedCode: string) => boolean
 }
 
-/** D-56: texto de ayuda de «Descripción del artículo» en el paso 2, con el aviso de responsabilidad. */
+/** Texto de ayuda de «Descripción del artículo» en el paso 2, con el aviso de responsabilidad. */
 const DESCRIPTION_HINT =
   'Describí el artículo con detalle (hasta 100 caracteres). Quien envía es responsable de que la descripción coincida con la posición arancelaria.'
 const DESCRIPTION_MAX_LENGTH = 100
@@ -57,16 +65,16 @@ const DESCRIPTION_MAX_LENGTH = 100
 const RESPONSIBILITY_NOTICE =
   'La clasificación obtenida es únicamente orientativa. El expedidor es responsable de verificar y declarar la posición arancelaria para el correcto tratamiento del envío. Correo Argentino y VUCE no responden por errores en la posición arancelaria declarada.'
 
-/** D-40: texto de ayuda del modal sin fines comerciales, tal como está en DEV (captura 00-01-46). */
+/** Texto de ayuda del modal sin fines comerciales, tal como está en DEV (captura 00-01-46). */
 const SIMPLE_LEAD: Record<ArticleKind, string | null> = {
   ARTICLE:
     'Describí cada artículo del paquete con detalle (por ejemplo, “remeras de algodón para hombre”). No uses descripciones generales como “ropa” o “regalos”.',
-  // PM-14 (16/12/2026): texto propuesto por UX y aprobado por el usuario.
+  // Texto propuesto por UX y aprobado por el usuario.
   DOCUMENT:
     'Describí cada documento con detalle (por ejemplo, “contrato de compraventa”). No uses descripciones generales como “papeles”.',
 }
 
-/** D-41: posición arancelaria final, 11 dígitos y una letra (0000.00.00.000A). */
+/** Posición arancelaria final, 11 dígitos y una letra (0000.00.00.000A). */
 const HS_CODE_PATTERN = /^\d{4}\.\d{2}\.\d{2}\.\d{3}[A-Z]$/
 
 /** Solo dígitos, puntos y letras, en mayúscula; hasta el largo del formato. */
@@ -80,7 +88,7 @@ const toNumber = (value: string) => {
 /**
  * Modal «Agregar artículo».
  *
- * Sin fines comerciales (D-40): un solo paso con descripción, cantidad, valor declarado
+ * Sin fines comerciales: un solo paso con descripción, cantidad, valor declarado
  * unitario (USD) y peso unitario (kg), más el total. No hay posición arancelaria ni VUCE.
  *
  * Con fines comerciales, en dos pasos — Figma 12795:20185.
@@ -100,20 +108,22 @@ export function AddArticleModal({
   commercial = false,
   maxWeightKg = 20,
   editing = null,
-  validateTariffCode,
+  isTariffCodeRejected,
 }: AddArticleModalProps) {
   const text = ARTICLE_KIND_TEXT[kind]
   const simple = !commercial
   const modalTitle = editing !== null ? text.modalTitle.replace('Agregar', 'Editar') : text.modalTitle
   const submitLabel = editing !== null ? 'Guardar' : 'Agregar'
-  /** PM-16: posición arancelaria del artículo que se edita, mientras no se elija otra. */
+  /** Posición arancelaria del artículo que se edita, mientras no se elija otra. */
   const [keptCode, setKeptCode] = useState<string | null>(null)
   const [step, setStep] = useState<1 | 2>(1)
-  /** Rechazo de ARCA: Error Box al pie del paso 2. */
-  const [tariffError, setTariffError] = useState<string | null>(null)
+  /** Rechazo de ARCA de la posición elegida en el paso 1. */
+  const [rejected, setRejected] = useState(false)
+  /** Posición para la que se aceptó la declaración de terceros organismos. */
+  const [declaredCode, setDeclaredCode] = useState<string | null>(null)
   /**
    * Descripción del artículo: es el nombre que se ve en la tarjeta, el resumen y los envíos.
-   * Con fines comerciales se pide en el paso 2, después de la posición arancelaria (D-56, 18/12/2026).
+   * Con fines comerciales se pide en el paso 2, después de la posición arancelaria.
    */
   const [description, setDescription] = useState('')
 
@@ -128,7 +138,7 @@ export function AddArticleModal({
   const [path, setPath] = useState<readonly HsNode[]>([])
   const [selectedLeaf, setSelectedLeaf] = useState<HsNode | null>(null)
   const searchTimer = useRef<number | null>(null)
-  /** Panel de maqueta «VUCE · respuesta»: normal, sin resultados o error (D-41). */
+  /** Panel de maqueta «VUCE · respuesta»: normal, sin resultados o error. */
   const vuceResponse = useSimulated<string>('vuceRespuesta')
   /** 02e: posición arancelaria cargada a mano (solo se ofrece ante un error de VUCE). */
   const [manual, setManual] = useState(false)
@@ -138,16 +148,17 @@ export function AddArticleModal({
   const [quantity, setQuantity] = useState('')
   const [unitPrice, setUnitPrice] = useState('')
   const [unitWeight, setUnitWeight] = useState('')
-  /** PEI-294: «Hecho en», código ISO del país de fabricación. Empieza vacío. */
+  /** «Hecho en», código ISO del país de fabricación. Empieza vacío. */
   const [countryOfOrigin, setCountryOfOrigin] = useState('')
-  /** PEI-294: los documentos no llevan «Hecho en» (recomendación UX, a confirmar). */
+  /** Los documentos no llevan «Hecho en». */
   const asksOrigin = kind === 'ARTICLE'
   /** Lo completa `articleForm` más abajo: al cerrar el modal se limpia la validación. */
   const resetValidation = useRef<() => void>(() => undefined)
 
   const reset = () => {
     setStep(1)
-    setTariffError(null)
+    setRejected(false)
+    setDeclaredCode(null)
     setDescription('')
     setQuery('')
     setTypedDescription('')
@@ -171,7 +182,7 @@ export function AddArticleModal({
     if (!isOpen) reset()
   }, [isOpen])
 
-  // PM-16: al editar, el modal se abre con los datos del artículo.
+  // Al editar, el modal se abre con los datos del artículo.
   useEffect(() => {
     if (!isOpen || editing === null) return
     setDescription(editing.description)
@@ -183,6 +194,8 @@ export function AddArticleModal({
     setCountryOfOrigin(editing.countryOfOrigin)
     if (commercial && editing.harmonizedCode !== '') {
       setKeptCode(editing.harmonizedCode)
+      // La declaración ya se aceptó al cargar el artículo.
+      setDeclaredCode(editing.harmonizedCode)
       setStep(2)
     }
   }, [isOpen, editing, commercial])
@@ -194,13 +207,29 @@ export function AddArticleModal({
     [],
   )
 
+  /** Posición elegida en el paso 1: a mano, la del artículo que se edita o la del listado. */
+  const currentCode = !commercial
+    ? null
+    : manual
+      ? HS_CODE_PATTERN.test(manualCode)
+        ? manualCode
+        : null
+      : (selectedLeaf?.code ?? keptCode)
+
+  // ARCA valida la posición al elegirla en el paso 1.
+  useEffect(() => {
+    if (step !== 1) return
+    setRejected(currentCode !== null && (isTariffCodeRejected?.(currentCode) ?? false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentCode, step])
+
   const runSearch = (value: string) => {
     if (searchTimer.current !== null) window.clearTimeout(searchTimer.current)
     // 02b: mientras VUCE responde se ve el indicador; la clasificación anterior se mantiene.
     setSuggestionsOpen(true)
     setSearchStatus('loading')
     searchTimer.current = window.setTimeout(() => {
-      // D-41: 02c sin resultados, 02d error de VUCE (se eligen en el panel de maqueta).
+      // 02c sin resultados, 02d error de VUCE (se eligen en el panel de maqueta).
       if (vuceResponse === 'error') {
         setSuggestions([])
         setSearchStatus('error')
@@ -264,13 +293,13 @@ export function AddArticleModal({
   const originOk = !asksOrigin || countryOfOrigin !== ''
   const canAdd =
     description.trim() !== '' && qty !== null && Number.isInteger(qty) && price !== null && weight !== null && originOk
-  // Regla FV v0.2: formulario corto (Figma: «Agregar» deshabilitado hasta completar, FV-06);
+  // Regla de formularios: formulario corto (Figma: «Agregar» deshabilitado hasta completar);
   // al salir de un campo vacío se muestra su texto de soporte.
   const articleForm = useFormValidation({
-    // D-56: obligatoria también con fines comerciales.
+    // Obligatoria también con fines comerciales.
     description: description.trim() === '' ? enterText(`la ${text.descriptionLabel.toLowerCase()}`) : null,
     quantity: qty === null || !Number.isInteger(qty) ? enterText('la cantidad') : null,
-    // PM-15 (16/12/2026): también para documentos, el valor declarado tiene que ser mayor a 0.
+    // También para documentos, el valor declarado tiene que ser mayor a 0.
     unitPrice:
       unitPrice.trim() === ''
         ? enterText('el precio unitario')
@@ -278,11 +307,11 @@ export function AddArticleModal({
           ? 'Ingresá un valor mayor a 0.'
           : null,
     unitWeight: weight === null ? enterText('el peso unitario') : null,
-    // PEI-294: select obligatorio → «Tenés que elegir [dato].»
+    // Select obligatorio → «Tenés que elegir [dato].»
     countryOfOrigin: originOk ? null : chooseText('el país de fabricación'),
   })
   const manualValid = HS_CODE_PATTERN.test(manualCode)
-  // FV: «Ingresá …» si queda vacío; formato inválido con el ejemplo (texto a confirmar, D-41).
+  // FV: «Ingresá …» si queda vacío; formato inválido con el ejemplo.
   const manualForm = useFormValidation({
     manualCode:
       manualCode === ''
@@ -302,7 +331,7 @@ export function AddArticleModal({
     if (!canAddSimple) return
     onSubmit({
       description: description.trim(),
-      // D-40: sin fines comerciales no se declara posición arancelaria.
+      // Sin fines comerciales no se declara posición arancelaria.
       harmonizedCode: '',
       quantity: qty,
       unitPriceUsd: price,
@@ -398,17 +427,15 @@ export function AddArticleModal({
   }
 
   const usingKept = keptCode !== null && !manual && selectedLeaf === null
-  const canGoNext = manual ? manualValid : selectedLeaf !== null || usingKept
+  const needsDeclaration = currentCode !== null && !rejected && requiresThirdPartyAgreement(currentCode)
+  const declared = needsDeclaration && declaredCode === currentCode
+  const canGoNext = currentCode !== null && !rejected && (!needsDeclaration || declared)
 
   const handleAdd = () => {
     if (!canAdd) return
     if (manual && !manualValid) return
     const harmonizedCode = manual ? manualCode : usingKept ? keptCode : selectedLeaf?.code
     if (harmonizedCode === undefined || harmonizedCode === null) return
-    // ARCA valida la posición al agregar o guardar: si la rechaza, el modal queda abierto con los datos.
-    const rejection = validateTariffCode?.(harmonizedCode) ?? null
-    setTariffError(rejection)
-    if (rejection !== null) return
     onSubmit({
       description: description.trim(),
       harmonizedCode,
@@ -418,11 +445,6 @@ export function AddArticleModal({
       countryOfOrigin: asksOrigin ? countryOfOrigin : '',
     })
     handleClose()
-  }
-
-  const handleBackToTariff = () => {
-    setTariffError(null)
-    setStep(1)
   }
 
   const footer =
@@ -436,16 +458,13 @@ export function AddArticleModal({
         </Button>
       </div>
     ) : (
-      <div className={styles.footerWithError}>
-        <ErrorBox errors={tariffError === null ? [] : [tariffError]} />
-        <div className={styles.footer}>
-          <Button variant="secondary" fullWidth onClick={handleBackToTariff}>
-            Atrás
-          </Button>
-          <Button variant="primary" fullWidth disabled={!canAdd} onClick={handleAdd}>
-            {submitLabel}
-          </Button>
-        </div>
+      <div className={styles.footer}>
+        <Button variant="secondary" fullWidth onClick={() => setStep(1)}>
+          Atrás
+        </Button>
+        <Button variant="primary" fullWidth disabled={!canAdd} onClick={handleAdd}>
+          {submitLabel}
+        </Button>
       </div>
     )
 
@@ -538,6 +557,28 @@ export function AddArticleModal({
                 />
               </div>
             )}
+
+            {rejected && (
+              <Alert tone="danger" title={ARCA_REJECTION_TITLE}>
+                {ARCA_REJECTION_BODY}
+              </Alert>
+            )}
+
+            {needsDeclaration && (
+              <div className={styles.declaration}>
+                {!declared && (
+                  <Alert tone="warning" title={THIRD_PARTY_NOTICE_TITLE}>
+                    {THIRD_PARTY_NOTICE_BODY}
+                  </Alert>
+                )}
+                <Checkbox
+                  id="article-third-party-declaration"
+                  label={THIRD_PARTY_CHECKBOX_LABEL}
+                  checked={declared}
+                  onChange={(accepted) => setDeclaredCode(accepted ? currentCode : null)}
+                />
+              </div>
+            )}
           </>
         ) : (
           <>
@@ -552,7 +593,7 @@ export function AddArticleModal({
                     {typedDescription.trim() !== '' && ` - ${typedDescription.trim()}`}
                   </>
                 ) : manual ? (
-                  // PM-18: sin VUCE no hay descripción oficial de la posición; se muestra lo que escribió el usuario.
+                  // Sin VUCE no hay descripción oficial de la posición; se muestra lo que escribió el usuario.
                   <>
                     <strong>{manualCode}</strong>
                     {typedDescription.trim() !== '' && ` - ${typedDescription.trim()}`}
@@ -568,7 +609,7 @@ export function AddArticleModal({
             <p className={styles.sectionTitle}>Datos del artículo</p>
 
             <div className={styles.fields}>
-              {/* D-56 (18/12/2026): nombre del artículo, obligatorio; el nombre VUCE tiene formatos poco legibles. */}
+              {/* Nombre del artículo, obligatorio; el nombre VUCE tiene formatos poco legibles. */}
               <Input
                 id="article-name"
                 label={text.descriptionLabel}
@@ -634,7 +675,7 @@ export function AddArticleModal({
               </div>
               {commercial && (
                 <div className={styles.totalRow}>
-                  {/* USD 0,00 hasta que se defina la regla (BO-C4, D-20). */}
+                  {/* USD 0,00 hasta que se defina la regla. */}
                   <dt>Derecho de exportación</dt>
                   <dd>{formatUsd(EXPORT_DUTY_USD)}</dd>
                 </div>

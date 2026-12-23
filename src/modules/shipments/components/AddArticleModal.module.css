@@ -108,21 +108,20 @@
 }
 
 /* Paso 2: Error Box de ARCA arriba de los botones. */
-.footerWithError {
+.declaration {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
-  width: 100%;
+  gap: var(--space-3);
 }
 
-/* D-40: total del modal sin fines comerciales («Total: USD 0,00 · 0,000 kg»). */
+/* Total del modal sin fines comerciales («Total: USD 0,00 · 0,000 kg»). */
 .simpleTotal {
   margin: 0;
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
 }
 
-/* 02e · posición arancelaria a mano (D-41) */
+/* 02e · posición arancelaria a mano */
 .manualBlock {
   display: flex;
   flex-direction: column;

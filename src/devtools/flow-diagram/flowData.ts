@@ -2,10 +2,9 @@
  * Datos del diagrama de flujo de navegación — herramienta interna para
  * explicarle al cliente dónde empieza y dónde termina el alcance de envío
  * internacional. Basado en el documento funcional
- * (`documentation/requeriminto paqueteria internacional.md`, §4 "Flujo
- * general vigente" + secciones 5 a 13).
+ * del proyecto (flujo general vigente).
  *
- * TODO EL FOLDER `src/devtools/` ES DESCARTABLE: no es parte del producto,
+ * La carpeta `src/devtools/` completa es descartable: no es parte del producto,
  * es una ayuda para la conversación con el cliente. Se puede borrar la
  * carpeta entera y sacar el import de `AppShell.tsx` sin tocar nada más.
  *
@@ -59,8 +58,8 @@ export const FLOW_NODES: readonly FlowNode[] = [
   { id: 'q-medidas-peso', kind: 'decision', column: 'center', row: 9, label: '¿Medidas y peso dentro de los límites?', ref: '§6.2–§6.4' },
 
 
-  // D-42 (16/12/2026): siempre sucursales con asiento aduanero, pese lo que pese el envío.
-  { id: 'origen-aduanera', kind: 'step', column: 'center', row: 10, label: 'Origen · sólo sucursal con asiento aduanero', ref: 'D-42' },
+  // Siempre sucursales con asiento aduanero, pese lo que pese el envío.
+  { id: 'origen-aduanera', kind: 'step', column: 'center', row: 10, label: 'Origen · sólo sucursal con asiento aduanero' },
 
   { id: 'q-comercial-2', kind: 'decision', column: 'center', row: 12, label: '¿El envío es comercial?', ref: '§10.1' },
 

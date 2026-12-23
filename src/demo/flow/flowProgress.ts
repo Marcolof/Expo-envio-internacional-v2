@@ -21,7 +21,7 @@ export interface FlowStep {
   readonly id: FlowStepId
   readonly label: string
   readonly group: 'Nuevo envío' | 'Mis envíos y Gestionar'
-  /** D-11: Factura E solo existe con fines comerciales. */
+  /** Factura E solo existe con fines comerciales. */
   readonly commercialOnly?: boolean
 }
 

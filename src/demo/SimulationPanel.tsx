@@ -161,10 +161,10 @@ function AutofillSwitch() {
 
 /**
  * Stepper del flujo: cada paso es clickeable y abre esa pantalla con los datos
- * necesarios para seguir ya cargados. «Con fines comerciales» suma Factura E (D-11).
+ * necesarios para seguir ya cargados. «Con fines comerciales» suma Factura E.
  */
 /**
- * D-27 (03/12/2026): tipo de cuenta, arriba de «Recorrer el flujo». Solo se ve en el alta
+ * Tipo de cuenta, arriba de «Recorrer el flujo». Solo se ve en el alta
  * (Declaración a Destino): después el tipo de cuenta no tiene efecto, porque Mis envíos y
  * Gestionar muestran ejemplos con y sin fines comerciales. El switch de ARCA aparece solo
  * para «Empresa».
@@ -190,9 +190,9 @@ function FlowStepper() {
   const current = useFlowStep()
   const { commercial, autofill } = useFlowOptions()
   const setCommercial = setFlowCommercial
-  // D-38 y PM-19: el caso de ejemplo (España / Estados Unidos) va con Zonos, salvo que el panel fuerce «sin Zonos».
+  // El caso de ejemplo (España / Estados Unidos) va con Zonos, salvo que el panel fuerce «sin Zonos».
   const zonosDestino = useSimulated<string>('zonosDestino')
-  // D-38: sin Zonos, Gestionar no tiene paso Tributos.
+  // Sin Zonos, Gestionar no tiene paso Tributos.
   const steps = FLOW_STEPS.filter(
     (step) => (commercial || step.commercialOnly !== true) && (zonosDestino !== 'sin' || step.id !== 'TRIBUTOS'),
   )

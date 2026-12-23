@@ -180,7 +180,7 @@
   overflow-x: auto;
 }
 
-/* 15 columnas (D-45): la tabla toma su ancho natural y scrollea en horizontal. */
+/* 15 columnas: la tabla toma su ancho natural y scrollea en horizontal. */
 .table {
   width: max-content;
   min-width: 100%;
@@ -203,7 +203,7 @@
   background-color: var(--surface-raised);
 }
 
-/* «Remitente» fijo a la izquierda, con divisor (Figma `2074:15938`, D-45). */
+/* «Remitente» fijo a la izquierda, con divisor (Figma `2074:15938`). */
 .stickyLeft {
   position: sticky;
   left: 0;
@@ -236,7 +236,7 @@
 }
 
 .table td {
-  /* Sin línea entre filas y alto de 68 px, como la referencia (D-45). */
+  /* Sin línea entre filas y alto de 68 px, como la referencia. */
   height: 68px;
   padding: var(--space-4);
   color: var(--text-body-secondary);
