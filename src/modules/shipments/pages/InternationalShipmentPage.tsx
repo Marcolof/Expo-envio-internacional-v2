@@ -430,7 +430,7 @@ export function InternationalShipmentPage() {
       },
     } as const
     // Al confirmar los cambios se reemplaza el envío (se cancela el link de pago y se recotiza).
-    if (editingRow !== undefined) updateInternationalShipment(editingRow.id, { ...saved, date: editingRow.date })
+    if (editingRow !== undefined) updateInternationalShipment(editingRow.id, { ...saved, date: editingRow.date, invoiceValidated: undefined })
     else addInternationalShipment(saved)
     navigate('/internacional/envios')
   }

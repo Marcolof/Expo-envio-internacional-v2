@@ -35,7 +35,7 @@
   height: 24px;
 }
 
-/* Paso clicable (D-21): mismo aspecto que el paso común, sin hover (pedido del usuario). */
+/* Paso clicable: mismo aspecto que el paso común, sin hover. */
 .nodeButton {
   position: relative;
   display: block;

@@ -18,7 +18,7 @@ import { AppShell } from './AppShell'
  *   `/internacional/masivo`    → alta de envío internacional, carga masiva (estática).
  *   `/checkout`                → "Realizá tu pago" de los envíos ya cotizados.
  *   `/internacional/envios`    → Mis envíos internacional (Figma 15876:37121).
- *   `/internacional/envios/:id/gestionar` → Gestionar: Tributos · Pago · Factura E y Éxito.
+ *   `/internacional/envios/:id/gestionar` → Gestionar: Tributos · Factura E · Pago y Éxito.
  *   `/rotulo/:id`              → rótulo en pestaña nueva, sin layout.
  *   `/backoffice/login`        → Backoffice internacional: login (BO-INT-EXPO-000).
  *   `/backoffice/envios`       → Histórico de envíos Expo (BO-INT-EXPO-107).

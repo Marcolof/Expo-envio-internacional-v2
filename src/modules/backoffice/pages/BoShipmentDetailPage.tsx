@@ -294,7 +294,8 @@ export function BoShipmentDetailPage() {
                 </div>
                 {shipment.invoiceE.number === null && (
                   <p className={styles.note}>
-                    El cliente la carga en Mi Correo › Gestionar › Factura E. Hasta entonces el envío no se puede imponer.
+                    El pago está acreditado, pero no se pudo asociar la factura. El cliente la completa en Mi Correo ›
+                    Gestionar › Factura E. Hasta entonces el envío no se puede imponer.
                   </p>
                 )}
                 {shipment.invoiceE.validating && (

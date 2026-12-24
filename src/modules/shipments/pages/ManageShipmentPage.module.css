@@ -545,6 +545,25 @@
   gap: var(--space-3);
 }
 
+.actionsEnd > button {
+  width: auto;
+  min-width: var(--button-width-step);
+  white-space: nowrap;
+}
+
+/* Celular: si los botones no entran en un renglón, «Cancelar» baja y queda a la derecha. */
+@media (max-width: 767px) {
+  .actions {
+    flex-wrap: wrap-reverse;
+    justify-content: flex-end;
+    gap: var(--space-3);
+  }
+
+  .actionsEnd > button {
+    min-width: 96px;
+  }
+}
+
 /* --- Resumen --------------------------------------------------------------- */
 
 .summary {
@@ -709,13 +728,13 @@
   }
 }
 
-/* D-35: medio de pago deshabilitado (envío pago con el ID caducado, Figma 16027:76943). */
+/* Medio de pago deshabilitado (envío pago con el ID caducado, Figma 16027:76943). */
 .payMethodDisabled {
   color: var(--text-disabled, #a3a3a3);
   cursor: not-allowed;
 }
 
-/* PM-11: pantalla de espera de Gestionar (loader centrado, título y texto). */
+/* Pantalla de espera de Gestionar (loader centrado, título y texto). */
 .wait {
   display: flex;
   flex-direction: column;
@@ -747,7 +766,14 @@
   font-size: var(--font-size-sm);
 }
 
-/* D-49: casilla «no es necesario declarar este envío» debajo del ID de declaración. */
+/* Casilla «no es necesario declarar este envío» debajo del ID de declaración. */
 .zonosNotRequired {
   margin-top: var(--space-2);
+}
+
+/* Modal «¿Confirmás esta factura E…?»: el renglón de la espera reserva su alto. */
+.confirmText {
+  min-height: 1.5em;
+  margin: 0;
+  text-align: center;
 }

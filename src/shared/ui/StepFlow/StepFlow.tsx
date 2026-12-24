@@ -19,7 +19,7 @@ export interface StepNodeProps {
   readonly label: string
   readonly status: StepStatus
   readonly className?: string
-  /** Si está, el paso es un botón para ir a ese paso (D-21). */
+  /** Si está, el paso es un botón para ir a ese paso. */
   readonly onSelect?: () => void
 }
 
@@ -73,7 +73,7 @@ export interface StepFlowProps {
   /** Sin márgenes del contenedor (para usarlo dentro de otra tarjeta con su propio padding). */
   readonly bare?: boolean
   readonly className?: string
-  /** Pasos ya cumplidos aunque estén después del actual (p. ej. volver a Tributos con el envío pagado). */
+  /** Pasos cumplidos, uno por uno (p. ej. volver a Tributos con el envío pagado). Sin esto, los anteriores al actual. */
   readonly completed?: readonly boolean[]
   /** Pasos a los que se puede ir. Si se pasa, esos pasos (salvo el actual) son clicables. */
   readonly canSelect?: (index: number) => boolean
@@ -96,7 +96,7 @@ export function StepFlow({
   onSelect,
   variant = 'nodes',
 }: StepFlowProps) {
-  const isDone = (index: number) => index < current || completed?.[index] === true
+  const isDone = (index: number) => completed?.[index] ?? index < current
   const selectHandler = (index: number) =>
     onSelect && index !== current && (canSelect?.(index) ?? false) ? () => onSelect(index) : undefined
 

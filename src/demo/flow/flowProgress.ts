@@ -32,8 +32,8 @@ export const FLOW_STEPS: readonly FlowStep[] = [
   { id: 'DESTINO', label: 'Destino', group: 'Nuevo envío' },
   { id: 'MIS_ENVIOS', label: 'Mis envíos', group: 'Mis envíos y Gestionar' },
   { id: 'TRIBUTOS', label: 'Tributos', group: 'Mis envíos y Gestionar' },
-  { id: 'PAGO', label: 'Pago', group: 'Mis envíos y Gestionar' },
   { id: 'FACTURA_E', label: 'Factura E', group: 'Mis envíos y Gestionar', commercialOnly: true },
+  { id: 'PAGO', label: 'Pago', group: 'Mis envíos y Gestionar' },
   { id: 'EXITO', label: 'Éxito', group: 'Mis envíos y Gestionar' },
 ]
 

@@ -16,8 +16,6 @@ export const THIRD_PARTY_CHECKBOX_LABEL =
 export const THIRD_PARTY_ERROR = 'Debés aceptar la declaración para continuar.'
 export const THIRD_PARTY_ACCEPTED_HELP =
   'Declaraste que la posición arancelaria de la mercadería exportada no requiere intervención, autorización ni control previo de terceros organismos.'
-export const THIRD_PARTY_DETAIL_NOTICE =
-  'Uno de los artículos declarados tiene una posición arancelaria que podría tener intervención de terceros organismos. La declaración se aceptó al cargar el artículo.'
 
 export function requiresThirdPartyAgreement(harmonizedCode: string): boolean {
   const digits = harmonizedCode.replace(/\D/g, '')
