@@ -1010,7 +1010,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
               </p>
               {/* 17/12/2026: se quitó «Ítems cotizados: 1». */}
 
-              {/* Mobile: scroll horizontal (Figma responsive v1.9, «Scroll horizontal» de 720). */}
+              {/* Scroll horizontal cuando la columna mide menos de 720 (Figma «Scroll horizontal»). */}
               <div className={styles.itemsScroll}>
               <table className={styles.itemsTable}>
                 <thead>

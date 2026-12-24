@@ -696,24 +696,21 @@
 }
 
 /*
- * Pago en mobile (Figma responsive v1.9, 16462:51319):
- * - la tabla del envío va en un contenedor con scroll horizontal de 720 de
- *   ancho, para que no empuje la página más allá de la pantalla;
- * - el medio de pago se apila: título, radio y debajo el detalle a todo el ancho.
+ * Pago:
+ * - la tabla del envío mide al menos 720 y se desplaza en horizontal cuando la
+ *   columna es más angosta, para que no quede debajo del Resumen ni empuje la página;
+ * - en mobile (Figma responsive v1.9, 16462:51319), el medio de pago se apila: título, radio y debajo el detalle a todo el ancho.
  */
 .itemsScroll {
   max-width: 100%;
+  overflow-x: auto;
+}
+
+.itemsScroll .itemsTable {
+  min-width: 720px;
 }
 
 @media (max-width: 767px) {
-  .itemsScroll {
-    overflow-x: auto;
-  }
-
-  .itemsScroll .itemsTable {
-    min-width: 720px;
-  }
-
   .payRow {
     grid-template-columns: 1fr;
   }
