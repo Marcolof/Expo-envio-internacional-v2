@@ -78,11 +78,8 @@ export interface StepFlowProps {
   /** Pasos a los que se puede ir. Si se pasa, esos pasos (salvo el actual) son clicables. */
   readonly canSelect?: (index: number) => boolean
   readonly onSelect?: (index: number) => void
-  /**
-   * `segmented`: barras con el texto debajo, para flujos de 2 pasos (Figma «Stepper gestionar»,
-   * variante «Fines comerciales=false», 16297:38199; pasos «Mini step» version=segmented).
-   */
-  readonly variant?: 'nodes' | 'segmented'
+  /** Más margen a la izquierda, para que un primer rótulo largo no se salga del contenedor. */
+  readonly wideStart?: boolean
 }
 
 export function StepFlow({
@@ -94,52 +91,14 @@ export function StepFlow({
   completed,
   canSelect,
   onSelect,
-  variant = 'nodes',
+  wideStart = false,
 }: StepFlowProps) {
   const isDone = (index: number) => completed?.[index] ?? index < current
   const selectHandler = (index: number) =>
     onSelect && index !== current && (canSelect?.(index) ?? false) ? () => onSelect(index) : undefined
 
-  if (variant === 'segmented') {
-    return (
-      <div className={cn(styles.segmented, className)} role="list" aria-label={label}>
-        {steps.map((step, index) => {
-          const status: StepStatus = index === current ? 'en curso' : isDone(index) ? 'completado' : 'incompleto'
-          const handler = selectHandler(index)
-          const content = (
-            <>
-              <span className={styles.segmentBar} aria-hidden="true" />
-              <span className={styles.segmentLabel}>
-                {index + 1} {step}
-                <span className="visually-hidden">
-                  {status === 'completado' ? ' (completado)' : status === 'en curso' ? ' (en curso)' : ''}
-                </span>
-              </span>
-            </>
-          )
-          return (
-            <div
-              key={step}
-              role="listitem"
-              className={cn(styles.segment, status !== 'incompleto' && styles.segmentActive)}
-              aria-current={status === 'en curso' ? 'step' : undefined}
-            >
-              {handler ? (
-                <button type="button" className={styles.segmentButton} onClick={handler} aria-label={`Ir al paso ${step}`}>
-                  {content}
-                </button>
-              ) : (
-                content
-              )}
-            </div>
-          )
-        })}
-      </div>
-    )
-  }
-
   return (
-    <div className={cn(styles.flow, bare && styles.flowBare, className)}>
+    <div className={cn(styles.flow, bare && styles.flowBare, wideStart && styles.flowWideStart, className)}>
       <div className={styles.row} role="list" aria-label={label}>
         {steps.map((step, index) => (
           <Fragment key={step}>
