@@ -13,6 +13,7 @@ export const THIRD_PARTY_NOTICE_TITLE =
 export const THIRD_PARTY_NOTICE_BODY = 'Para continuar, aceptá la siguiente declaración.'
 export const THIRD_PARTY_CHECKBOX_LABEL =
   'Declaro que la posición arancelaria de la mercadería exportada no requiere intervención, autorización ni control previo de terceros organismos.'
+export const THIRD_PARTY_ERROR = 'Debés aceptar la declaración para continuar.'
 export const THIRD_PARTY_ACCEPTED_HELP =
   'Declaraste que la posición arancelaria de la mercadería exportada no requiere intervención, autorización ni control previo de terceros organismos.'
 export const THIRD_PARTY_DETAIL_NOTICE =

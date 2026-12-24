@@ -8,11 +8,12 @@ import {
   limitWeightDecimals,
 } from '@/shared/lib/formatCurrency'
 import { EXPORT_DUTY_USD } from '../rules/shipmentCost'
-import { Alert } from '@/shared/ui/Alert'
+import { Alert, ErrorBox } from '@/shared/ui/Alert'
 import { Checkbox } from '@/shared/ui/Checkbox'
 import { ARCA_REJECTION_BODY, ARCA_REJECTION_TITLE } from '../rules/arcaTariffRejection'
 import {
   THIRD_PARTY_CHECKBOX_LABEL,
+  THIRD_PARTY_ERROR,
   THIRD_PARTY_NOTICE_BODY,
   THIRD_PARTY_NOTICE_TITLE,
   requiresThirdPartyAgreement,
@@ -121,6 +122,8 @@ export function AddArticleModal({
   const [rejected, setRejected] = useState(false)
   /** Posición para la que se aceptó la declaración de terceros organismos. */
   const [declaredCode, setDeclaredCode] = useState<string | null>(null)
+  /** Posición con la que se tocó «Siguiente» sin aceptar la declaración. */
+  const [missingCode, setMissingCode] = useState<string | null>(null)
   /**
    * Descripción del artículo: es el nombre que se ve en la tarjeta, el resumen y los envíos.
    * Con fines comerciales se pide en el paso 2, después de la posición arancelaria.
@@ -159,6 +162,7 @@ export function AddArticleModal({
     setStep(1)
     setRejected(false)
     setDeclaredCode(null)
+    setMissingCode(null)
     setDescription('')
     setQuery('')
     setTypedDescription('')
@@ -429,7 +433,16 @@ export function AddArticleModal({
   const usingKept = keptCode !== null && !manual && selectedLeaf === null
   const needsDeclaration = currentCode !== null && !rejected && requiresThirdPartyAgreement(currentCode)
   const declared = needsDeclaration && declaredCode === currentCode
-  const canGoNext = currentCode !== null && !rejected && (!needsDeclaration || declared)
+  const canGoNext = currentCode !== null && !rejected
+  const declarationMissing = needsDeclaration && !declared && missingCode === currentCode
+
+  const handleNext = () => {
+    if (needsDeclaration && !declared) {
+      setMissingCode(currentCode)
+      return
+    }
+    setStep(2)
+  }
 
   const handleAdd = () => {
     if (!canAdd) return
@@ -453,7 +466,7 @@ export function AddArticleModal({
         <Button variant="secondary" fullWidth onClick={handleClose}>
           Cancelar
         </Button>
-        <Button variant="primary" fullWidth disabled={!canGoNext} onClick={() => setStep(2)}>
+        <Button variant="primary" fullWidth disabled={!canGoNext} onClick={handleNext}>
           Siguiente
         </Button>
       </div>
@@ -575,8 +588,13 @@ export function AddArticleModal({
                   id="article-third-party-declaration"
                   label={THIRD_PARTY_CHECKBOX_LABEL}
                   checked={declared}
-                  onChange={(accepted) => setDeclaredCode(accepted ? currentCode : null)}
+                  invalid={declarationMissing}
+                  onChange={(accepted) => {
+                    setDeclaredCode(accepted ? currentCode : null)
+                    if (accepted) setMissingCode(null)
+                  }}
                 />
+                <ErrorBox errors={declarationMissing ? [THIRD_PARTY_ERROR] : []} scrollIntoView />
               </div>
             )}
           </>
