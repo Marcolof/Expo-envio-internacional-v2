@@ -109,7 +109,7 @@
 /* Título de sección: "Seleccioná el país…" / "Declaración jurada…" (18px). */
 .sectionTitle {
   color: var(--text-primary);
-  /* PM-33 (17/12/2026): 16 px en todos los pasos, como en Figma. */
+  /* 16 px en todos los pasos, como en Figma. */
   font-size: var(--font-size-base);
   font-weight: var(--font-weight-semibold);
 }
@@ -432,7 +432,7 @@
   }
 }
 
-/* D-27: modal «Cuenta con CUIT requerida» / «Inscripción en ARCA requerida» (Figma 11695:15656 / 15657). */
+/* Modal «Cuenta con CUIT requerida» / «Inscripción en ARCA requerida» (Figma 11695:15656 / 15657). */
 .blockModalText {
   margin: 0;
   text-align: center;
