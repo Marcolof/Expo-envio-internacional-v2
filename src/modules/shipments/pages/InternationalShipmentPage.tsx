@@ -111,12 +111,6 @@ const COMMERCIAL_CATEGORIES: readonly SelectOption[] = [{ value: COMMERCIAL_CATE
 
 /** Figma 16096:39520. */
 
-/**
- * Dirección de la cuenta para el resumen de Origen (Figma 11695:16283). La maqueta no
- * guarda domicilio en el usuario: es un dato de ejemplo.
- */
-const ACCOUNT_ADDRESS = 'Cuenca 4567, San Martín, Buenos Aires'
-
 /** Duración simulada de la consulta a ARCA. */
 const ARCA_VALIDATION_MS = 1200
 
@@ -746,16 +740,17 @@ export function InternationalShipmentPage() {
     // Sin «Peso aforado», como DEV QA.
   ]
 
-  const returnAddressLabel = SAVED_ORIGIN_ADDRESSES.find((o) => o.value === originReturnId)?.label
+  const originProvinceLabel = PROVINCE_OPTIONS.find((o) => o.value === originProvinceCode && o.value !== '-1')?.label
+  const originBranchLabel = originBranchOptions.find((o) => o.value === originBranchCode && o.value !== '-1')?.label
   const summaryOriginRows = [
     {
       label: 'Nombre y apellido / Razón social',
       value: userFullName(user),
       stacked: true,
     },
-    // Figma 11695:16283: Nombre, Dirección de la cuenta y Remitente (la dirección de devolución).
-    { label: 'Dirección', value: ACCOUNT_ADDRESS, stacked: true },
-    { label: 'Remitente', value: returnAddressLabel ?? '-', stacked: true },
+    // Figma 11695:16283: del origen importa dónde se lleva el paquete, no los domicilios.
+    { label: 'Provincia', value: originProvinceLabel ?? '-', stacked: true },
+    { label: 'Sucursal de imposición', value: originBranchLabel ?? '-', stacked: true },
   ]
 
   const summaryDestinationRows = [

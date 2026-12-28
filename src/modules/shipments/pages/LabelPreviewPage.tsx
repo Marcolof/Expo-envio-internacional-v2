@@ -8,7 +8,7 @@ import { PHONE_COUNTRY_CODES } from '../mocks/shipments.mocks'
 import styles from './LabelPreviewPage.module.css'
 
 /**
- * Rótulo en pestaña nueva (D-04) — réplica del visor PDF del navegador con el
+ * Rótulo en pestaña nueva — réplica del visor PDF del navegador con el
  * rótulo internacional propuesto en Figma (16194:37407 / 16194:37451).
  * Maqueta: los controles del visor no hacen nada; códigos de barras y QR son
  * dibujos generados a partir del número, no códigos legibles.
@@ -113,7 +113,7 @@ export function LabelPreviewPage() {
   const units = details.articles.reduce((sum, a) => sum + a.quantity, 0)
   const declaredKg = details.articles.reduce((sum, a) => sum + a.quantity * a.unitWeightKg, 0)
   const first = details.articles[0]
-  /** Dirección del destinatario del caso de ejemplo (la fila no la guarda): comercial → Houston, España → Madrid (PM-19), resto → Montevideo. */
+  /** Dirección del destinatario del caso de ejemplo (la fila no la guarda): comercial → Houston, España → Madrid, resto → Montevideo. */
   const recipientAddress = row.commercial
     ? { company: 'Houston Imports LLC', street: '1200 Main St', zip: '77002', region: 'Texas', phone: '713 555 0100' }
     : iso === 'ES'
@@ -195,7 +195,7 @@ export function LabelPreviewPage() {
               <div className={styles.block}>
                 <strong className={styles.t82}>REMITENTE</strong>
                 <span className={styles.t82}>{details.sender}</span>
-                {/* Caso de ejemplo (01/12): domicilio del remitente del resumen de Origen. */}
+                {/* Caso de ejemplo (01/12): domicilio del remitente. */}
                 <span className={styles.t82}>Cuenaga 456787</span>
                 <span className={styles.t82}>
                   <strong>CP: 1650</strong>
@@ -236,7 +236,7 @@ export function LabelPreviewPage() {
               <div className={styles.section}>
                 <strong className={styles.t82}>CONTENIDO · {row.category.toUpperCase()}</strong>
                 <span className={styles.t82}>
-                  {/* D-38: con Zonos y sin fines comerciales el contenido no se carga en Correo. */}
+                  {/* Con Zonos y sin fines comerciales el contenido no se carga en Correo. */}
                   {details.articles.length === 0
                     ? 'Se declara en Zonos'
                     : details.articles.length <= 3
