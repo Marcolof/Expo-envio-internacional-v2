@@ -203,7 +203,7 @@ export function BoShipmentDetailPage() {
               <Field label="CUIT/CUIL" wide>
                 {shipment.sender.cuit}
               </Field>
-              <Field label="Domicilio remitente/depósito" wide>
+              <Field label="Dirección de devolución" wide>
                 {shipment.sender.returnAddress}
               </Field>
               <Field label="Sucursal de imposición" wide>

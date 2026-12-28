@@ -406,29 +406,8 @@
   font-size: var(--font-size-xs);
 }
 
-.fixedValue {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-/* Figma 11695:16283: label M-medium (14) gris secundario; valor L-medium (16). */
-.fixedValueLabel {
-  color: var(--text-body-secondary);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-}
-
-.fixedValueText {
-  color: var(--text-primary);
-  font-size: var(--font-size-base);
-  font-weight: var(--font-weight-medium);
-}
-
-/* Bajada de «Remitente» y «Devolución» (Figma 11695:16283): M-regular (14), gris
- * secundario, a 8 px del título (el gap de la subsección es 16). */
+/* Bajada de «Remitente» (Figma 11695:16283): M-regular (14), gris secundario. */
 .originHint {
-  margin-top: calc(-1 * var(--space-2));
   color: var(--text-body-secondary);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-regular);

@@ -296,8 +296,7 @@ export function InternationalShipmentPage() {
   const [heightCm, setHeightCm] = useState('')
   const [packageWeightKg, setPackageWeightKg] = useState('')
 
-  const [originRemitenteId, setOriginRemitenteId] = useState('-1')
-  // Domicilio de devolución, para productos ya entregados que el cliente devuelve.
+  // Dirección de devolución: a dónde vuelve el paquete si no se puede entregar.
   const [originReturnId, setOriginReturnId] = useState('-1')
   const [originProvinceCode, setOriginProvinceCode] = useState('-1')
   const [originBranchCode, setOriginBranchCode] = useState('-1')
@@ -492,8 +491,7 @@ export function InternationalShipmentPage() {
       setPackageWeightKg(demoSmallPacket ? '1.5' : '12')
     }
     {
-      setOriginRemitenteId(SAVED_ORIGIN_ADDRESSES[0]?.value ?? '-1')
-      setOriginReturnId(SAVED_ORIGIN_ADDRESSES[1]?.value ?? '-1')
+      setOriginReturnId(SAVED_ORIGIN_ADDRESSES[0]?.value ?? '-1')
       const province = PROVINCE_OPTIONS.find((option) => branchesByProvince(option.value, true).length > 0)
       setOriginProvinceCode(province?.value ?? '-1')
       setOriginBranchCode(province === undefined ? '-1' : (branchesByProvince(province.value, true)[0]?.value ?? '-1'))
@@ -552,7 +550,6 @@ export function InternationalShipmentPage() {
     setWidthCm('')
     setHeightCm('')
     setPackageWeightKg('')
-    setOriginRemitenteId('-1')
     setOriginReturnId('-1')
     setOriginProvinceCode('-1')
     setOriginBranchCode('-1')
@@ -664,8 +661,7 @@ export function InternationalShipmentPage() {
     packageForm.errors.includes(weightError) || packageForm.errors.includes(PACKAGE_LIGHTER_THAN_CONTENT_ERROR)
 
   const originForm = useFormValidation({
-    senderAddress: originRemitenteId === '-1' ? chooseText('un domicilio remitente/depósito') : null,
-    returnAddress: originReturnId === '-1' ? chooseText('un domicilio de devolución') : null,
+    returnAddress: originReturnId === '-1' ? chooseText('una dirección de devolución') : null,
     province: originProvinceCode === '-1' ? chooseText('una provincia') : null,
     branch: originBranchCode === '-1' ? chooseText('una sucursal de origen') : null,
   })
@@ -750,7 +746,6 @@ export function InternationalShipmentPage() {
     // Sin «Peso aforado», como DEV QA.
   ]
 
-  const senderAddressLabel = SAVED_ORIGIN_ADDRESSES.find((o) => o.value === originRemitenteId)?.label
   const returnAddressLabel = SAVED_ORIGIN_ADDRESSES.find((o) => o.value === originReturnId)?.label
   const summaryOriginRows = [
     {
@@ -758,10 +753,9 @@ export function InternationalShipmentPage() {
       value: userFullName(user),
       stacked: true,
     },
-    // Figma 11695:16283 (18/12/2026): Nombre, Dirección de la cuenta, Remitente y Devolución.
+    // Figma 11695:16283: Nombre, Dirección de la cuenta y Remitente (la dirección de devolución).
     { label: 'Dirección', value: ACCOUNT_ADDRESS, stacked: true },
-    { label: 'Remitente', value: senderAddressLabel ?? '-', stacked: true },
-    { label: 'Devolución', value: returnAddressLabel ?? '-', stacked: true },
+    { label: 'Remitente', value: returnAddressLabel ?? '-', stacked: true },
   ]
 
   const summaryDestinationRows = [
@@ -1189,15 +1183,29 @@ export function InternationalShipmentPage() {
                 <div className={styles.originContainer}>
                   <div className={styles.originLayout}>
                     <div className={styles.fields}>
-                      {/* Figma 11695:15625 (decisión del usuario 15/12/2026): el paso se titula «Origen»
-                          con el nombre del usuario; «Remitente» queda como subsección aparte (la
-                          dirección de devolución), debajo de la sucursal. */}
                       <div className={styles.originSubsection}>
-                        <h4 className={styles.originSubsectionTitle}>Origen</h4>
-                        <div className={styles.fixedValue}>
-                          <span className={styles.fixedValueLabel}>Nombre y apellido / Razón social</span>
-                          <span className={styles.fixedValueText}>{userFullName(user)}</span>
-                        </div>
+                        <h4 className={styles.originSubsectionTitle}>Remitente</h4>
+                        <Input
+                          id="origin-sender-name"
+                          label="Nombre y apellido / Razón social"
+                          className={styles.originField}
+                          value={userFullName(user)}
+                          disabled
+                          readOnly
+                        />
+                        <p className={styles.originHint}>
+                          Si no encuentran al destinatario o no pueden entregar el paquete, lo enviamos a este
+                          domicilio.
+                        </p>
+                        <Select
+                          id="origin-devolucion"
+                          label="Dirección de devolución"
+                          className={styles.originField}
+                          options={SAVED_ORIGIN_ADDRESSES}
+                          value={originReturnId}
+                          {...originForm.field('returnAddress')}
+                          onChange={(event) => setOriginReturnId(event.currentTarget.value)}
+                        />
                       </div>
 
                       <div className={styles.originSubsection}>
@@ -1239,48 +1247,12 @@ export function InternationalShipmentPage() {
                           checked={saveOriginBranch}
                           onChange={setSaveOriginBranch}
                         />
+                        <ErrorBox errors={originForm.errors} />
                       </div>
                     </div>
 
                     {/* Placeholder: el mapa de la sucursal se resuelve en otra etapa. */}
                     <div className={styles.mapPlaceholder} aria-hidden="true" />
-                  </div>
-
-                  {/* «Remitente» (Figma 11695:15625): domicilio remitente/depósito; debajo, «Devolución». */}
-                  <div className={styles.originLayout}>
-                    <div className={styles.fields}>
-                      <div className={styles.originSubsection}>
-                        <h4 className={styles.originSubsectionTitle}>Remitente</h4>
-                        <p className={styles.originHint}>
-                          Si no encuentran al destinatario o no pueden entregar el paquete, lo enviamos a este
-                          domicilio.
-                        </p>
-                        <Select
-                          id="origin-remitente"
-                          label="Domicilio remitente/depósito"
-                          className={styles.originField}
-                          options={SAVED_ORIGIN_ADDRESSES}
-                          value={originRemitenteId}
-                          {...originForm.field('senderAddress')}
-                          onChange={(event) => setOriginRemitenteId(event.currentTarget.value)}
-                        />
-                      </div>
-                      {/* «Devolución», como en Direcciones (MIC-009). */}
-                      <div className={styles.originSubsection}>
-                        <h4 className={styles.originSubsectionTitle}>Devolución</h4>
-                        <p className={styles.originHint}>Para productos ya entregados que el cliente devuelve.</p>
-                        <Select
-                          id="origin-devolucion"
-                          label="Domicilio de devolución"
-                          className={styles.originField}
-                          options={SAVED_ORIGIN_ADDRESSES}
-                          value={originReturnId}
-                          {...originForm.field('returnAddress')}
-                          onChange={(event) => setOriginReturnId(event.currentTarget.value)}
-                        />
-                        <ErrorBox errors={originForm.errors} />
-                      </div>
-                    </div>
                   </div>
                 </div>
               </section>
