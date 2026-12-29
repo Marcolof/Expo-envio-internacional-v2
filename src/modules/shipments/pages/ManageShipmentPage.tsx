@@ -231,6 +231,8 @@ const STORE_LINKS = [
 ]
 
 function SummaryPanel({ row }: { readonly row: InternationalShipmentRow }) {
+  // En celular es un panel fijo al pie, plegado por defecto.
+  const [sheetOpen, setSheetOpen] = useState(false)
   // Cada fila conserva sus datos: lo que se ve acá es lo de ese envío.
   const d = shipmentDetails(row)
   const units = d.articles.reduce((sum, a) => sum + a.quantity, 0)
@@ -252,9 +254,23 @@ function SummaryPanel({ row }: { readonly row: InternationalShipmentRow }) {
       : []),
   ]
   return (
-    <aside className={styles.summary} aria-label="Resumen">
+    <aside className={cn(styles.summary, sheetOpen && styles.summaryOpen)} aria-label="Resumen">
       <h2 className={styles.summaryTitle}>Resumen</h2>
-      <dl className={styles.summaryList}>
+      <h2 className={styles.summarySheetTitle}>
+        <button
+          type="button"
+          className={styles.summaryToggle}
+          onClick={() => setSheetOpen((value) => !value)}
+          aria-expanded={sheetOpen}
+          aria-controls="resumen-datos"
+        >
+          Resumen
+          <svg className={styles.summaryChevron} width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="m18 15-6-6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+      </h2>
+      <dl id="resumen-datos" className={styles.summaryList}>
         {items.map(([label, value]) => (
           <div key={label}>
             <dt>{label}</dt>

@@ -599,6 +599,89 @@
   font-weight: var(--font-weight-medium);
 }
 
+.summarySheetTitle {
+  display: none;
+}
+
+/* Celular: panel fijo al pie, igual que el Resumen del alta. */
+@media (max-width: 767px) {
+  .summary {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: var(--z-offcanvas);
+    max-height: 80vh;
+    overflow-y: auto;
+    border-radius: 24px 24px 0 0;
+    box-shadow: 0 0 16px rgba(0, 0, 0, 0.15);
+  }
+
+  .summaryTitle {
+    display: none;
+  }
+
+  .summarySheetTitle {
+    display: block;
+    margin: 0;
+  }
+
+  .summaryToggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: var(--space-6);
+    border: none;
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-semibold);
+    line-height: 20px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .summaryToggle:focus-visible {
+    outline-offset: -4px;
+  }
+
+  .summaryChevron {
+    flex-shrink: 0;
+    color: var(--correo-blue);
+    transition: transform var(--transition-base);
+  }
+
+  .summaryOpen .summaryChevron {
+    transform: rotate(180deg);
+  }
+
+  .summaryOpen .summaryToggle {
+    border-bottom: var(--border-width-thin) solid var(--border-subtle);
+  }
+
+  .summaryList {
+    display: none;
+    padding: var(--space-4) var(--space-6) var(--space-6);
+  }
+
+  .summaryOpen .summaryList {
+    display: flex;
+  }
+
+  /* Desplegado, queda por encima de los botones flotantes. */
+  .summaryOpen {
+    z-index: calc(var(--z-chat-bubble) + 1);
+  }
+
+  /* Reserva el alto del panel plegado: no tapa el footer y los botones flotantes quedan arriba. */
+  :global(body):has(.summary) {
+    --bottom-panel-height: 68px;
+    padding-bottom: var(--bottom-panel-height);
+  }
+}
+
 /* --- Éxito ----------------------------------------------------------------- */
 
 .success {

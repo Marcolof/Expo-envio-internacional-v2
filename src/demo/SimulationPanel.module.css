@@ -6,7 +6,7 @@
 .root {
   position: fixed;
   left: var(--space-6);
-  bottom: var(--space-6);
+  bottom: calc(var(--space-6) + var(--bottom-panel-height, 0px));
   z-index: var(--z-chat-bubble);
 }
 
