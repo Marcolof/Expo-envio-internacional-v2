@@ -159,6 +159,30 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
     ],
   },
   {
+    // Figma 17698:70673 y 17698:71205.
+    id: 'destino-guardar',
+    title: 'Destino · teléfono y código postal',
+    controls: [
+      {
+        id: 'destinoValidacion',
+        type: 'select',
+        label: 'Al tocar «Guardar»',
+        options: [
+          { value: 'ok', label: 'Datos válidos' },
+          { value: 'telefono', label: 'El teléfono no corresponde al código de país' },
+          { value: 'codigo-postal', label: 'El código postal no corresponde a la ciudad' },
+          { value: 'ambos', label: 'Los dos' },
+        ],
+        defaultValue: 'ok',
+        routes: ['/internacional'],
+        steps: ['DESTINO'],
+        howToTest:
+          'Con Destino completo, tocá «Guardar»: se rechaza el dato cargado. Al cambiarlo se quita el error, y al tocar «Guardar» otra vez el envío se guarda.',
+        ready: true,
+      },
+    ],
+  },
+  {
     // Figma 17307:60780.
     id: 'arca-posicion',
     title: 'ARCA · posición arancelaria',

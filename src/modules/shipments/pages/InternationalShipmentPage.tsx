@@ -174,6 +174,10 @@ function packageRuleErrors(
   return errors
 }
 
+const PHONE_MISMATCH_ERROR =
+  'El número de teléfono no corresponde al código de país elegido. Revisá el código y la cantidad de dígitos.'
+const POSTAL_CODE_MISMATCH_ERROR =
+  'El código postal no corresponde a la ciudad de destino. Revisá el código postal o la ciudad.'
 /** Formato mínimo de email (el error de formato va a la Error Box). */
 const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -266,6 +270,7 @@ export function InternationalShipmentPage() {
   const zonosDestino = useSimulated<string>('zonosDestino')
   /** El panel puede simular un país que admite solo Pequeño Paquete. */
   const serviciosDestino = useSimulated<string>('serviciosDestino')
+  const destinoValidacion = useSimulated<string>('destinoValidacion')
   useEffect(
     () => () => {
       if (arcaTimer.current !== null) window.clearTimeout(arcaTimer.current)
@@ -301,6 +306,8 @@ export function InternationalShipmentPage() {
   const [destinationCity, setDestinationCity] = useState('')
   const [destinationCityOther, setDestinationCityOther] = useState(false)
   const [destinationPostalCode, setDestinationPostalCode] = useState('')
+  const [rejectedPhone, setRejectedPhone] = useState<string | null>(null)
+  const [rejectedPostalCode, setRejectedPostalCode] = useState<string | null>(null)
   /** Ambiente QA (15/12/2026): Calle y Altura separadas; Línea 2 y 3 opcionales. */
   const [destinationStreet, setDestinationStreet] = useState('')
   const [destinationStreetNumber, setDestinationStreetNumber] = useState('')
@@ -691,8 +698,40 @@ export function InternationalShipmentPage() {
     ],
   )
 
+  // Teléfono y código postal los valida el servicio al guardar (Figma 17698:70673 y 17698:71205).
+  // Se recuerda el dato rechazado: al cambiarlo, su error desaparece del campo y de la Error Box.
+  const phoneKey = `${destinatario.phoneCountryCode}|${destinatario.phone.trim()}`
+  const postalCodeKey = `${destinationPostalCode.trim()}|${destinationProvince}|${destinationCity.trim()}`
+  const phoneRejected = rejectedPhone === phoneKey
+  const postalCodeRejected = rejectedPostalCode === postalCodeKey
+  const destinationErrors = [
+    ...(phoneRejected ? [PHONE_MISMATCH_ERROR] : []),
+    ...(postalCodeRejected ? [POSTAL_CODE_MISMATCH_ERROR] : []),
+    ...destinationForm.errors,
+  ]
+  const destinationField: typeof destinationForm.field = (id) => {
+    const state = destinationForm.field(id)
+    if (id === 'recipient-phone' && phoneRejected) return { ...state, error: 'No corresponde al código de país.' }
+    if (id === 'destination-postal-code' && postalCodeRejected) return { ...state, error: 'No corresponde a la ciudad.' }
+    return state
+  }
+
+  // Al cambiar la respuesta simulada, se empieza de nuevo.
+  useEffect(() => {
+    setRejectedPhone(null)
+    setRejectedPostalCode(null)
+  }, [destinoValidacion])
+
   const handleGuardar = () => {
     if (!destinationForm.submit()) return
+    // La maqueta rechaza el primer dato que se guarda; con otro, acepta.
+    const failsPhone = destinoValidacion === 'telefono' || destinoValidacion === 'ambos'
+    const failsPostalCode = destinoValidacion === 'codigo-postal' || destinoValidacion === 'ambos'
+    const rejectPhone = failsPhone && (rejectedPhone === null || phoneRejected)
+    const rejectPostalCode = failsPostalCode && (rejectedPostalCode === null || postalCodeRejected)
+    if (rejectPhone) setRejectedPhone(phoneKey)
+    if (rejectPostalCode) setRejectedPostalCode(postalCodeKey)
+    if (rejectPhone || rejectPostalCode) return
     if (editingRow !== undefined) setConfirmChangesOpen(true)
     else handleSave()
   }
@@ -1263,7 +1302,7 @@ export function InternationalShipmentPage() {
                     values={destinatario}
                     onChange={handleDestinatarioChange}
                     phoneCountryCodeOptions={PHONE_COUNTRY_CODES}
-                    validation={destinationForm.field}
+                    validation={destinationField}
                   />
                 </section>
 
@@ -1291,7 +1330,7 @@ export function InternationalShipmentPage() {
                     onAddressLineChange={handleAddressLineChange}
                     onAddAddressLine={handleAddAddressLine}
                     onRemoveAddressLine={handleRemoveAddressLine}
-                    validation={destinationForm.field}
+                    validation={destinationField}
                   />
                 </section>
 
@@ -1335,7 +1374,7 @@ export function InternationalShipmentPage() {
 
                 <section className={cn(styles.section, styles.narrowSection)}>
                   {/* El CTA de este paso es «Guardar» del Resumen: la Error Box se desplaza a la vista. */}
-                  <ErrorBox errors={destinationForm.errors} scrollIntoView />
+                  <ErrorBox errors={destinationErrors} scrollIntoView />
                 </section>
               </>
             )}
