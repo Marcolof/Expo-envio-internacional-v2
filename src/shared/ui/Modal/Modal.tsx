@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type { ReactNode } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '@/shared/lib/cn'
 import styles from './Modal.module.css'
@@ -35,6 +35,13 @@ export interface ModalProps {
   readonly labelledById?: string
   /** Clase extra del diálogo (p. ej. un ancho propio de la pantalla en Figma). */
   readonly className?: string
+  /**
+   * Panel que sube desde abajo y tapa el diálogo. Mientras está, lo de atrás no se puede usar y
+   * Escape o el clic en el fondo cierran el panel, no el diálogo.
+   */
+  readonly panel?: ReactNode
+  readonly panelLabelledById?: string
+  readonly onPanelClose?: () => void
 }
 
 const SIZE_CLASS: Record<ModalSize, string | undefined> = {
@@ -63,8 +70,13 @@ export function Modal({
   centered = false,
   labelledById,
   className,
+  panel,
+  panelLabelledById,
+  onPanelClose,
 }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const hasPanel = panel !== undefined && panel !== null
 
   // Escape cierra, y el scroll del fondo se bloquea mientras está abierto.
   useEffect(() => {
@@ -72,7 +84,9 @@ export function Modal({
 
     const onKeyDown = (event: KeyboardEvent) => {
       // Un control interno (p. ej. una lista desplegable abierta) puede consumir Escape con preventDefault.
-      if (event.key === 'Escape' && closable && !event.defaultPrevented) onClose()
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (hasPanel) onPanelClose?.()
+      else if (closable) onClose()
     }
 
     const previousOverflow = document.body.style.overflow
@@ -83,12 +97,38 @@ export function Modal({
       document.body.style.overflow = previousOverflow
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [isOpen, closable, onClose])
+  }, [isOpen, closable, onClose, hasPanel, onPanelClose])
 
   // El foco entra al diálogo para que el lector de pantalla lo anuncie.
   useEffect(() => {
     if (isOpen) dialogRef.current?.focus()
   }, [isOpen])
+
+  // El foco entra al panel y, al cerrarlo, vuelve al control que lo abrió.
+  useEffect(() => {
+    if (!isOpen || !hasPanel) return
+    const opener = document.activeElement
+    const dialog = dialogRef.current
+    panelRef.current?.focus()
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+      if (dialog !== null && !dialog.contains(document.activeElement)) dialog.focus()
+    }
+  }, [isOpen, hasPanel])
+
+  /** Tab recorre solo los controles del panel. */
+  const keepFocusInPanel = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Tab') return
+    const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input')]
+    const first = controls[0]
+    const last = controls.at(-1)
+    if (first === undefined || last === undefined) return
+    const active = document.activeElement
+    if (event.shiftKey ? active === first || active === event.currentTarget : active === last) {
+      event.preventDefault()
+      ;(event.shiftKey ? last : first).focus()
+    }
+  }
 
   if (!isOpen) return null
 
@@ -98,7 +138,9 @@ export function Modal({
     <div
       className={styles.backdrop}
       onClick={(event) => {
-        if (event.target === event.currentTarget && closable) onClose()
+        if (event.target !== event.currentTarget) return
+        if (hasPanel) onPanelClose?.()
+        else if (closable) onClose()
       }}
     >
       <div
@@ -110,7 +152,7 @@ export function Modal({
         className={cn(styles.dialog, SIZE_CLASS[size], className)}
       >
         {closable && (
-          <div className={styles.closeRow}>
+          <div className={styles.closeRow} inert={hasPanel}>
             <button type="button" className={styles.close} onClick={onClose} aria-label="Cerrar">
               <CloseIcon />
             </button>
@@ -118,14 +160,41 @@ export function Modal({
         )}
 
         {title !== undefined && (
-          <h5 id={titleId} className={cn(styles.title, centered && styles.titleCentered)}>
+          <h5 id={titleId} inert={hasPanel} className={cn(styles.title, centered && styles.titleCentered)}>
             {title}
           </h5>
         )}
 
-        <div className={cn(styles.body, centered && styles.bodyCentered)}>{children}</div>
+        <div className={cn(styles.body, centered && styles.bodyCentered)} inert={hasPanel}>
+          {children}
+        </div>
 
-        {footer !== undefined && <div className={styles.footer}>{footer}</div>}
+        {footer !== undefined && (
+          <div className={styles.footer} inert={hasPanel}>
+            {footer}
+          </div>
+        )}
+
+        {hasPanel && (
+          <div
+            className={styles.panelScrim}
+            onClick={(event) => {
+              if (event.target === event.currentTarget) onPanelClose?.()
+            }}
+          >
+            <div
+              ref={panelRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby={panelLabelledById}
+              tabIndex={-1}
+              className={styles.panel}
+              onKeyDown={keepFocusInPanel}
+            >
+              {panel}
+            </div>
+          </div>
+        )}
       </div>
     </div>,
     document.body,

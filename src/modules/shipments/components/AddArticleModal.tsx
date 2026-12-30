@@ -27,6 +27,7 @@ import { VUCE_DEFAULT_UNIT, VUCE_LATENCY_MS, VUCE_MIN_QUERY, searchVuce } from '
 import type { HsNode, VuceSuggestion } from '../data/vuceMock'
 import { CountryCombobox } from './CountryCombobox'
 import { HsLevelBrowser, InfoTooltip, ModalStepBar, VuceSuggestionList } from './add-article/AddArticleParts'
+import { ZONOS_MATCH_TITLE_ID, ZonosMatchPanel } from './add-article/ZonosMatchPanel'
 import type { VuceSearchStatus } from './add-article/AddArticleParts'
 import { useSimulated } from '@/demo/simulation/SimulationContext'
 import styles from './AddArticleModal.module.css'
@@ -56,6 +57,11 @@ export interface AddArticleModalProps {
    * (Figma 17307:60780). `true` si la rechaza.
    */
   readonly isTariffCodeRejected?: (harmonizedCode: string) => boolean
+  /** Con fines comerciales y destino con Zonos: los artículos se declaran también en Zonos. */
+  readonly declaredInZonos?: boolean
+  /** El panel de coincidencia con Zonos ya se vio en este envío. */
+  readonly zonosMatchSeen?: boolean
+  readonly onZonosMatchSeen?: () => void
 }
 
 /** Texto de ayuda de «Descripción del artículo» en el paso 2, con el aviso de responsabilidad. */
@@ -110,6 +116,9 @@ export function AddArticleModal({
   maxWeightKg = 20,
   editing = null,
   isTariffCodeRejected,
+  declaredInZonos = false,
+  zonosMatchSeen = false,
+  onZonosMatchSeen,
 }: AddArticleModalProps) {
   const text = ARTICLE_KIND_TEXT[kind]
   const simple = !commercial
@@ -118,6 +127,7 @@ export function AddArticleModal({
   /** Posición arancelaria del artículo que se edita, mientras no se elija otra. */
   const [keptCode, setKeptCode] = useState<string | null>(null)
   const [step, setStep] = useState<1 | 2>(1)
+  const [zonosPanelOpen, setZonosPanelOpen] = useState(false)
   /** Rechazo de ARCA de la posición elegida en el paso 1. */
   const [rejected, setRejected] = useState(false)
   /** Posición para la que se aceptó la declaración de terceros organismos. */
@@ -160,6 +170,7 @@ export function AddArticleModal({
 
   const reset = () => {
     setStep(1)
+    setZonosPanelOpen(false)
     setRejected(false)
     setDeclaredCode(null)
     setMissingCode(null)
@@ -441,6 +452,16 @@ export function AddArticleModal({
       setMissingCode(currentCode)
       return
     }
+    if (declaredInZonos && !zonosMatchSeen) {
+      setZonosPanelOpen(true)
+      return
+    }
+    setStep(2)
+  }
+
+  const handleZonosMatchConfirm = () => {
+    setZonosPanelOpen(false)
+    onZonosMatchSeen?.()
     setStep(2)
   }
 
@@ -482,7 +503,16 @@ export function AddArticleModal({
     )
 
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} size="xl" labelledById="add-article-title" footer={footer}>
+    <Modal
+      isOpen={isOpen}
+      onClose={handleClose}
+      size="xl"
+      labelledById="add-article-title"
+      footer={footer}
+      panel={zonosPanelOpen ? <ZonosMatchPanel onConfirm={handleZonosMatchConfirm} /> : undefined}
+      panelLabelledById={ZONOS_MATCH_TITLE_ID}
+      onPanelClose={() => setZonosPanelOpen(false)}
+    >
       <div className={styles.body}>
         {step === 1 ? (
           <>
@@ -625,6 +655,12 @@ export function AddArticleModal({
             </div>
 
             <p className={styles.sectionTitle}>Datos del artículo</p>
+
+            {declaredInZonos && (
+              <Button variant="link" className={styles.zonosLink} onClick={() => setZonosPanelOpen(true)}>
+                Ver qué tiene que coincidir con Zonos
+              </Button>
+            )}
 
             <div className={styles.fields}>
               {/* Nombre del artículo, obligatorio; el nombre VUCE tiene formatos poco legibles. */}

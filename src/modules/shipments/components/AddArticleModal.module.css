@@ -136,3 +136,9 @@
 .manualBack {
   padding: 0;
 }
+
+.zonosLink {
+  align-self: flex-start;
+  padding: 0;
+  font-size: var(--font-size-xs);
+}

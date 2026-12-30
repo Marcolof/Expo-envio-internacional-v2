@@ -32,7 +32,7 @@ import { InternationalStepper } from '../components/InternationalStepper'
 import type { InternationalStep } from '../components/InternationalStepper'
 import { AddArticleModal } from '../components/AddArticleModal'
 import { InternationalInfoModal } from '../modals/InternationalInfoModal'
-import { addInternationalShipment, updateInternationalShipment, useInternationalShipments } from '../store/internationalShipments'
+import { addInternationalShipment, rowUsesZonos, updateInternationalShipment, useInternationalShipments } from '../store/internationalShipments'
 import { COUNTRY_SHIPPING_INFO, UNAVAILABLE_COUNTRIES, countryUsesZonos, rangeFormLabel, rangeSummaryLabel } from '../data/countryShipping'
 import { ArticleAccordionItem } from '../components/ArticleAccordionItem'
 import { requiresThirdPartyAgreement } from '../rules/thirdPartyIntervention'
@@ -289,6 +289,10 @@ export function InternationalShipmentPage() {
   const [isArticleModalOpen, setArticleModalOpen] = useState(false)
   /** Artículo que se está editando (null = el modal agrega uno nuevo). */
   const [editingArticle, setEditingArticle] = useState<DeclaredArticle | null>(null)
+  /** El panel de coincidencia con Zonos se muestra una vez por envío; al modificar uno que ya lo mostró, no se repite. */
+  const [zonosMatchSeen, setZonosMatchSeen] = useState(
+    editingRow !== undefined && editingRow.commercial && rowUsesZonos(editingRow),
+  )
 
   const [lengthCm, setLengthCm] = useState('')
   const [widthCm, setWidthCm] = useState('')
@@ -545,6 +549,7 @@ export function InternationalShipmentPage() {
     setCommercial(false)
     setCategory('-1')
     setArticles([])
+    setZonosMatchSeen(false)
     setDeclarationAccepted(false)
     setZonosContentConfirmed(false)
     setLengthCm('')
@@ -1560,6 +1565,9 @@ export function InternationalShipmentPage() {
         maxWeightKg={limits.maxWeightKg}
         editing={editingArticle}
         isTariffCodeRejected={isTariffCodeRejected}
+        declaredInZonos={commercial && country !== '-1' && usesZonos}
+        zonosMatchSeen={zonosMatchSeen}
+        onZonosMatchSeen={() => setZonosMatchSeen(true)}
         onSubmit={(input) => {
           if (editingArticle !== null) {
             const id = editingArticle.id
