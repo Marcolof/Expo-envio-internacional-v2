@@ -286,8 +286,8 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
         ],
         defaultValue: 'ok',
         routes: ['/internacional/envios/'],
-        steps: ['FACTURA_E', 'PAGO'],
-        howToTest: 'Envío con Zonos sin pagar: Factura E y Pago ofrecen «Renovar ID declaración». La factura validada se mantiene.',
+        steps: ['PAGO'],
+        howToTest: 'Envío con Zonos sin pagar: Pago ofrece «Renovar ID declaración». La factura validada se mantiene.',
         ready: true,
       },
       {
@@ -335,7 +335,7 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
       {
         id: 'facturaE',
         type: 'select',
-        label: 'Al tocar «Validar»',
+        label: 'Al tocar «Validar en ARCA»',
         options: [
           { value: 'ok', label: 'Factura válida' },
           { value: 'inexistente', label: 'Factura inexistente' },
@@ -346,8 +346,8 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
         ],
         defaultValue: 'ok',
         routes: ['/internacional/envios/'],
-        steps: ['FACTURA_E'],
-        howToTest: 'Gestionar un envío con fines comerciales › Factura E › «Validar».',
+        steps: ['PAGO'],
+        howToTest: 'Gestionar un envío con fines comerciales › Pago › «Validar en ARCA».',
         ready: true,
       },
       {
@@ -365,7 +365,7 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
         defaultValue: 'ok',
         routes: ['/internacional/envios/'],
         steps: ['PAGO'],
-        howToTest: 'Con fines comerciales: «Pagar» › «Confirmar y pagar». Si falla, vuelve a Factura E con el error y el número cargado.',
+        howToTest: 'Con fines comerciales: «Pagar» › «Confirmar y pagar». Si falla, no se cobra: la tarjeta de la factura muestra el error con el número cargado.',
         ready: true,
       },
       {
@@ -379,7 +379,7 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
         ],
         defaultValue: 'ok',
         routes: ['/internacional/envios/'],
-        steps: ['FACTURA_E', 'PAGO', 'EXITO'],
+        steps: ['PAGO', 'EXITO'],
         howToTest:
           'Con fines comerciales, pagá el envío. Con «No se pudo asociar», volvé a «La factura se asocia» y tocá «Reintentar». Con «ARCA la rechaza», ingresá un número distinto y tocá «Finalizar».',
         ready: true,
@@ -400,7 +400,7 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
         ],
         defaultValue: 'ok',
         routes: ['/internacional/envios/'],
-        steps: ['PAGO', 'FACTURA_E', 'EXITO'],
+        steps: ['PAGO', 'EXITO'],
         howToTest:
           '«Siguiente» en el pago hecho. En el error, volvé a «Envío confirmado» y tocá «Reintentar».',
         ready: true,
@@ -416,9 +416,9 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
         ],
         defaultValue: 'rapida',
         routes: ['/internacional/envios/'],
-        steps: ['PAGO', 'FACTURA_E', 'EXITO'],
+        steps: ['PAGO', 'EXITO'],
         howToTest:
-          'Al validar la factura se ve «Validando tu factura E»; al pagar, «Procesando tu pago», y al finalizar, «Obteniendo datos del envío». Con «Tardan más de lo normal», la espera ofrece «Ir a Mis envíos». Con el envío pagado, la fila queda en ese estado; sin pagar, se conserva el número para volver a validarlo.',
+          'Al validar la factura, el botón dice «Validando…»; al pagar, «Procesando tu pago», y al finalizar, «Obteniendo datos del envío». Con «Tardan más de lo normal», la espera ofrece «Ir a Mis envíos». La fila queda en ese estado. Sin pagar, la tarjeta avisa que ARCA no respondió y conserva el número.',
         ready: true,
       },
     ],

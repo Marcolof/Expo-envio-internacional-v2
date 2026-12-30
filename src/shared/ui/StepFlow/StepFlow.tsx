@@ -78,8 +78,6 @@ export interface StepFlowProps {
   /** Pasos a los que se puede ir. Si se pasa, esos pasos (salvo el actual) son clicables. */
   readonly canSelect?: (index: number) => boolean
   readonly onSelect?: (index: number) => void
-  /** Más margen a la izquierda, para que un primer rótulo largo no se salga del contenedor. */
-  readonly wideStart?: boolean
 }
 
 export function StepFlow({
@@ -91,14 +89,13 @@ export function StepFlow({
   completed,
   canSelect,
   onSelect,
-  wideStart = false,
 }: StepFlowProps) {
   const isDone = (index: number) => completed?.[index] ?? index < current
   const selectHandler = (index: number) =>
     onSelect && index !== current && (canSelect?.(index) ?? false) ? () => onSelect(index) : undefined
 
   return (
-    <div className={cn(styles.flow, bare && styles.flowBare, wideStart && styles.flowWideStart, className)}>
+    <div className={cn(styles.flow, bare && styles.flowBare, className)}>
       <div className={styles.row} role="list" aria-label={label}>
         {steps.map((step, index) => (
           <Fragment key={step}>

@@ -161,7 +161,7 @@ function AutofillSwitch() {
 
 /**
  * Stepper del flujo: cada paso es clickeable y abre esa pantalla con los datos
- * necesarios para seguir ya cargados. «Con fines comerciales» suma Factura E.
+ * necesarios para seguir ya cargados. «Con fines comerciales» suma la factura E en Pago.
  */
 /**
  * Tipo de cuenta, arriba de «Recorrer el flujo». Solo se ve en el alta
@@ -194,7 +194,7 @@ function FlowStepper() {
   const zonosDestino = useSimulated<string>('zonosDestino')
   // Sin Zonos, Gestionar no tiene paso Tributos.
   const steps = FLOW_STEPS.filter(
-    (step) => (commercial || step.commercialOnly !== true) && (zonosDestino !== 'sin' || step.id !== 'TRIBUTOS'),
+    (step) => zonosDestino !== 'sin' || step.id !== 'TRIBUTOS',
   )
   const currentIndex = steps.findIndex((step) => step.id === current)
 
@@ -207,7 +207,7 @@ function FlowStepper() {
       navigate('/internacional/envios')
       return
     }
-    const shipmentId = createDemoShipment(id as 'TRIBUTOS' | 'PAGO' | 'FACTURA_E' | 'EXITO', commercial, zonosDestino !== 'sin')
+    const shipmentId = createDemoShipment(id as 'TRIBUTOS' | 'PAGO' | 'EXITO', commercial, zonosDestino !== 'sin')
     navigate(`/internacional/envios/${shipmentId}/gestionar?${DEMO_STEP_PARAM}=${id}`)
   }
 

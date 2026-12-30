@@ -117,52 +117,77 @@
   width: min(360px, 100%);
 }
 
-/* Factura E · «¿Qué factura tenés que cargar?» (Figma 16237:37243): tarjeta con
- * superficie, borde sutil, radio md, padding spacing-4 y gap spacing-3. */
+/* Tarjeta «Factura E de exportación» (Figma 17720:74946): padding 24, radio 24 y 16 entre bloques. */
 .invoiceCard {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: var(--border-width-thin) solid var(--border-subtle);
-  border-radius: var(--radius-md);
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border-radius: 24px;
   background-color: var(--surface-raised);
 }
 
-.invoiceCardTitle {
+/* Dentro de Pago: 24 de separación con la tabla y con el medio de pago. */
+.section > .invoiceCard {
+  margin: var(--space-3) 0;
+}
+
+.invoiceTitle {
   margin: 0;
   color: var(--text-primary);
-  font-size: var(--font-size-sm);
+  font-size: 16px;
   font-weight: var(--font-weight-semibold);
 }
 
-/* `.invoiceCard .invoiceList` le gana a `ul[class]` de globals.css (reset sin viñetas). */
-.invoiceCard .invoiceList {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+.invoiceText {
   margin: 0;
-  padding-left: var(--space-4);
-  list-style: disc;
   color: var(--text-primary);
-  font-size: var(--font-size-xs);
+  font-size: 14px;
   line-height: var(--line-height-snug);
+}
+
+.invoiceRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding-top: var(--space-2);
+}
+
+/* Mismo alto que el campo. */
+.invoiceRow .invoiceButton {
+  flex-shrink: 0;
+  min-height: var(--field-height);
+  padding-top: 0;
+  padding-bottom: 0;
+  white-space: nowrap;
+}
+
+/* Celular: el botón va debajo del campo, a todo el ancho. */
+@media (max-width: 767px) {
+  .invoiceRow {
+    flex-direction: column;
+  }
+
+  .invoiceRow > * {
+    width: 100%;
+  }
 }
 
 .invoiceAmount {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-2);
   margin: 0;
   padding-top: var(--space-3);
   border-top: var(--border-width-thin) solid var(--border-subtle);
   color: var(--text-secondary);
-  font-size: var(--font-size-xs);
+  font-size: 14px;
 }
 
 .invoiceAmount strong {
   color: var(--text-primary);
-  font-size: var(--font-size-sm);
+  white-space: nowrap;
   font-weight: var(--font-weight-semibold);
 }
 

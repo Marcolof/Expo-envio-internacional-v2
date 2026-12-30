@@ -344,11 +344,10 @@ export function rowMenuOptions(row: InternationalShipmentRow): RowMenuOptions {
  * paso de Gestionar al que se quiere saltar (no forma parte del producto).
  */
 export function createDemoShipment(
-  step: 'TRIBUTOS' | 'PAGO' | 'FACTURA_E' | 'EXITO',
+  step: 'TRIBUTOS' | 'PAGO' | 'EXITO',
   commercial: boolean,
   zonos = true,
 ): string {
-  const validated = commercial ? { invoiceValidated: '0001-00012345' } : {}
   const linked = commercial ? { invoiceE: '0001-00012345' } : {}
   // Sin Zonos no hay paso Tributos; el salto a Tributos arranca en Pago.
   if (!zonos) {
@@ -357,9 +356,7 @@ export function createDemoShipment(
     switch (step) {
       case 'TRIBUTOS':
       case 'PAGO':
-        return addInternationalShipment({ ...base, ...validated, tracking: null, status: 'PENDIENTE_PAGO', paid: false }, DEMO_PREFIX)
-      case 'FACTURA_E':
-        return addInternationalShipment({ ...NO_ZONOS_COMMERCIAL, date: '30/11/2026', zonosId: null, tracking: null, status: 'PENDIENTE_PAGO', paid: false }, DEMO_PREFIX)
+        return addInternationalShipment({ ...base, tracking: null, status: 'PENDIENTE_PAGO', paid: false }, DEMO_PREFIX)
       case 'EXITO':
         return addInternationalShipment({ ...base, ...linked, tracking: 'EE123456785AR', status: 'LISTO', readyUntil: '30/12/2026', paid: true }, DEMO_PREFIX)
     }
@@ -377,9 +374,7 @@ export function createDemoShipment(
     case 'TRIBUTOS':
       return addInternationalShipment({ ...base, zonosId: null, tracking: null, status: 'PENDIENTE_ZONOS', paid: false }, DEMO_PREFIX)
     case 'PAGO':
-      return addInternationalShipment({ ...base, ...validated, zonosId: 'ZN7K2P9Q4R1XA', tracking: null, status: 'PREPAGADO_ZONOS', paid: false }, DEMO_PREFIX)
-    case 'FACTURA_E':
-      return addInternationalShipment({ ...base, commercial: true, category: 'Venta de mercadería', details: COMMERCIAL_DETAILS, zonosId: 'ZN7K2P9Q4R1XA', tracking: null, status: 'PREPAGADO_ZONOS', paid: false }, DEMO_PREFIX)
+      return addInternationalShipment({ ...base, zonosId: 'ZN7K2P9Q4R1XA', tracking: null, status: 'PREPAGADO_ZONOS', paid: false }, DEMO_PREFIX)
     case 'EXITO':
       return addInternationalShipment({ ...base, ...linked, zonosId: 'ZN7K2P9Q4R1XA', tracking: 'RR123456785AR', status: 'LISTO', readyUntil: '30/12/2026', paid: true }, DEMO_PREFIX)
   }

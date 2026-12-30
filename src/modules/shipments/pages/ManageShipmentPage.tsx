@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { cn } from '@/shared/lib/cn'
 import { countryName } from '@/shared/lib/worldCountries'
@@ -51,14 +51,15 @@ function trackZonosHeadHeight(thead: HTMLTableSectionElement | null) {
  * | | Con Zonos | Sin Zonos |
  * |---|---|---|
  * | Sin fines comerciales | Tributos · Pago | Pago (sin stepper, solo el título) |
- * | Con fines comerciales | Tributos · Factura E de ARCA · Pago | Factura E de ARCA · Pago |
+ * | Con fines comerciales | Tributos · Pago, con la factura E | Pago, con la factura E (sin stepper) |
  *
- * La factura E se valida antes de pagar y se asocia al envío cuando se acredita el pago.
+ * La factura E se valida en Pago, antes de pagar, y se asocia al envío cuando se acredita el pago.
  */
 
-type StepKey = 'TRIBUTOS' | 'FACTURA' | 'PAGO'
-const STEP_TITLES: Record<StepKey, string> = { TRIBUTOS: 'Tributos', FACTURA: 'Factura E de ARCA', PAGO: 'Pago' }
+type StepKey = 'TRIBUTOS' | 'PAGO'
+const STEP_TITLES: Record<StepKey, string> = { TRIBUTOS: 'Tributos', PAGO: 'Pago' }
 
+/** `FACTURA`: paso Pago con el envío ya pagado y la factura E sin asociar. Solo se ve la tarjeta de la factura. */
 type View = 'TRIBUTOS' | 'PAGO' | 'PAGADO' | 'FACTURA' | 'EXITO' | 'ERROR' | 'ERROR_FACTURA'
 
 /** Esperas de Gestionar. */
@@ -76,9 +77,9 @@ const WAIT_TEXTS: Record<WaitKind, { title: string; text: string; slow: string }
     slow: 'Estamos generando el número de seguimiento. Lo vas a ver en Mis envíos cuando esté listo.',
   },
 }
-/** Sin pagar, la validación no sigue en Mis envíos: hay que volver a tocar «Validar». */
-const INVOICE_SLOW_UNPAID = 'ARCA está tardando más de lo normal. Volvé a intentarlo en unos minutos desde Gestionar.'
 const WAIT_MS = 1600
+/** Sin pagar, si ARCA tarda demasiado se avisa que no respondió. */
+const INVOICE_TIMEOUT_MS = 6000
 type ZonosError = 'invalid' | 'expired' | null
 /** Variante del aviso verde del paso Pago ya pagado. */
 type PaidBanner = 'ok' | 'id-expired' | 'kept'
@@ -100,7 +101,7 @@ interface InvoiceError {
 /** N° de factura E: punto de venta (4 o 5 dígitos) y número (8 dígitos). Ej.: 0001-00012345. */
 const INVOICE_FORMAT = /^\d{4,5}-\d{8}$/
 
-/** Errores de la factura E: Error Box al final del formulario (Figma 16237:37551 y siguientes). */
+/** Errores de la factura E: aviso dentro de la tarjeta (Figma 16237:37551 y siguientes). */
 function invoiceErrorFor(code: string): InvoiceError {
   switch (code) {
     case 'format':
@@ -182,7 +183,7 @@ function initialView(row: InternationalShipmentRow): View {
     case 'LISTO':
       return 'EXITO'
     default:
-      return row.commercial && row.invoiceValidated === undefined ? 'FACTURA' : 'PAGO'
+      return 'PAGO'
   }
 }
 
@@ -386,8 +387,27 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   const [zonosNotRequired, setZonosNotRequired] = useState(false)
   const [invoice, setInvoice] = useState(row.invoiceE ?? row.invoiceValidated ?? row.invoiceDraft ?? (isDemo ? '0001-00012345' : ''))
 
-  /** Al cambiar el número, la factura deja de estar validada y el botón vuelve a «Validar». */
+  /** Validación en curso dentro de la tarjeta (envío sin pagar). */
+  const [validatingInvoice, setValidatingInvoice] = useState(false)
+  const invoiceTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(invoiceTimer.current), [])
+  const stopValidation = () => {
+    window.clearTimeout(invoiceTimer.current)
+    setValidatingInvoice(false)
+  }
+  /** La ventana de confirmación se abre desde el pie: al cerrarse por la factura, se vuelve al campo. */
+  const [focusInvoice, setFocusInvoice] = useState(false)
+  useEffect(() => {
+    if (!focusInvoice) return
+    setFocusInvoice(false)
+    const field = document.getElementById('invoice-e')
+    field?.scrollIntoView({ block: 'center' })
+    field?.focus({ preventScroll: true })
+  }, [focusInvoice])
+
+  /** Al cambiar el número, la factura deja de estar validada. */
   const changeInvoice = (value: string) => {
+    stopValidation()
     setInvoice(value)
     // Con el envío pagado, el número que ARCA rechazó vuelve a mostrar el motivo.
     const rejected = row.paid && row.invoiceRejection !== undefined && value.trim() === row.invoiceValidated
@@ -437,11 +457,10 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
     }
   }, [row.id, row.status])
 
-  // Tributos solo con Zonos; Factura E solo con fines comerciales y antes del pago.
+  // Tributos solo con Zonos. La factura E se valida dentro de Pago.
   const usesZonos = rowUsesZonos(row)
   const stepKeys: readonly StepKey[] = [
     ...(usesZonos ? (['TRIBUTOS'] as const) : []),
-    ...(row.commercial ? (['FACTURA'] as const) : []),
     'PAGO',
   ]
   const steps = stepKeys.map((key) => STEP_TITLES[key])
@@ -470,28 +489,22 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
 
   useEffect(() => {
     setFlowStep(
-      view === 'TRIBUTOS' ? 'TRIBUTOS' : view === 'FACTURA' ? 'FACTURA_E' : view === 'EXITO' || view === 'ERROR' ? 'EXITO' : 'PAGO',
+      view === 'TRIBUTOS' ? 'TRIBUTOS' : view === 'EXITO' || view === 'ERROR' ? 'EXITO' : 'PAGO',
     )
   }, [view])
-  const currentKey: StepKey = view === 'TRIBUTOS' ? 'TRIBUTOS' : view === 'FACTURA' ? 'FACTURA' : 'PAGO'
+  const currentKey: StepKey = view === 'TRIBUTOS' ? 'TRIBUTOS' : 'PAGO'
   const currentStep = Math.max(0, stepKeys.indexOf(currentKey))
-  /**
-   * El stepper es clicable. Con Tributos hecho se puede ir a Factura E y a Pago: sin una factura
-   * validada, Pago avisa que falta y no deja pagar. Con el envío pagado, Factura E solo se abre si
-   * falta asociar la factura.
-   */
-  // Sin Zonos no hay Tributos: el paso siguiente se habilita de entrada.
+  // El stepper es clicable: con Tributos hecho se puede ir a Pago. Sin Zonos no hay Tributos.
   const tributosDone = !usesZonos || row.paid || row.status === 'PREPAGADO_ZONOS'
   const invoiceValidated = row.invoiceE !== undefined || (!row.paid && row.invoiceValidated !== undefined)
   const invoiceMissing = row.commercial && !invoiceValidated
-  /** El ID de Zonos venció antes de pagar: no se avanza hasta renovarlo (Figma 16432:40098 y 17451:67661). */
+  /** El ID de Zonos venció antes de pagar: no se avanza hasta renovarlo (Figma 17451:67661). */
   const zonosExpiredUnpaid =
     usesZonos && !row.paid && row.zonosId !== null && zonosValidity === 'expired' && !zonosIdRenewed
-  const doneByKey: Record<StepKey, boolean> = { TRIBUTOS: tributosDone, FACTURA: invoiceValidated, PAGO: row.paid }
+  const doneByKey: Record<StepKey, boolean> = { TRIBUTOS: tributosDone, PAGO: row.paid && !invoiceMissing }
   const stepDone = stepKeys.map((key) => doneByKey[key])
   const canSelectByKey: Record<StepKey, boolean> = {
     TRIBUTOS: true,
-    FACTURA: row.paid ? invoiceMissing : tributosDone,
     PAGO: tributosDone,
   }
   const canSelectStep = (index: number) => canSelectByKey[stepKeys[index] ?? 'PAGO']
@@ -499,8 +512,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
     setPayPhase(null)
     const key = stepKeys[index]
     if (key === 'TRIBUTOS') return setView('TRIBUTOS')
-    if (key === 'PAGO') return setView(row.paid ? 'PAGADO' : 'PAGO')
-    setView('FACTURA')
+    setView(!row.paid ? 'PAGO' : invoiceMissing ? 'FACTURA' : 'PAGADO')
   }
 
   const finish = () => {
@@ -552,7 +564,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
     }
     setRenewingId(false)
     updateInternationalShipment(row.id, { status: 'PREPAGADO_ZONOS' })
-    setView(invoiceMissing ? 'FACTURA' : 'PAGO')
+    setView('PAGO')
   }
 
   /* --- Pago --------------------------------------------------------------- */
@@ -612,17 +624,17 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
     onLinked()
   }
 
-  /** Espera «Validando tu factura E con ARCA». Si tarda, se puede seguir desde Mis envíos. */
+  /** Con el envío pagado: espera «Validando tu factura E con ARCA». Si tarda, sigue en Mis envíos. */
   const waitForInvoice = (onDone: () => void) => {
     setWait({ kind: 'factura', slow: false })
     window.setTimeout(() => {
       if (waitSpeed === 'lenta') {
-        updateInternationalShipment(
-          row.id,
-          row.paid
-            ? { status: 'VALIDANDO_FE', invoiceE: invoice.trim(), invoiceValidated: undefined, invoiceRejection: undefined }
-            : { invoiceDraft: invoice.trim() },
-        )
+        updateInternationalShipment(row.id, {
+          status: 'VALIDANDO_FE',
+          invoiceE: invoice.trim(),
+          invoiceValidated: undefined,
+          invoiceRejection: undefined,
+        })
         setWait({ kind: 'factura', slow: true })
         return
       }
@@ -644,7 +656,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
       if (invoiceRecheck !== 'ok') {
         updateInternationalShipment(row.id, { invoiceValidated: undefined })
         setInvoiceError(invoiceErrorFor(invoiceRecheck))
-        setView('FACTURA')
+        setFocusInvoice(true)
         return
       }
       setPayPhase('security')
@@ -654,11 +666,11 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   const handleOtherInvoice = () => {
     setConfirmPhase(null)
     changeInvoice('')
-    setView('FACTURA')
+    setFocusInvoice(true)
   }
 
   /**
-   * «Renovar ID declaración» (Pago y Factura E): vuelve a Tributos en el estado «ID de declaración
+   * «Renovar ID declaración»: vuelve a Tributos en el estado «ID de declaración
    * caducado» (Figma 16135:38698), con el ID vencido marcado, para cargar uno nuevo.
    */
   const renewZonosId = () => {
@@ -676,28 +688,39 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   }
 
   /* --- Factura E ---------------------------------------------------------- */
-  const handleInvoiceNext = () => {
+  /** «Validar en ARCA»: primero el formato; recién con un formato válido se consulta ARCA. */
+  const validateInvoice = () => {
     const number = invoice.trim()
-    if (!row.paid && invoiceValidated) return setView('PAGO')
-    // Primero el formato; recién con un formato válido se consulta ARCA.
+    if (!INVOICE_FORMAT.test(number)) return setInvoiceError(invoiceErrorFor('format'))
+    setInvoiceError(null)
+    setValidatingInvoice(true)
+    // Si se sale antes de la respuesta, el número se conserva sin validar.
+    updateInternationalShipment(row.id, { invoiceDraft: number })
+    const slow = waitSpeed === 'lenta'
+    invoiceTimer.current = window.setTimeout(
+      () => {
+        setValidatingInvoice(false)
+        const result = slow ? 'sin-respuesta' : invoiceCheck
+        if (result !== 'ok') return setInvoiceError(invoiceErrorFor(result))
+        updateInternationalShipment(row.id, { invoiceValidated: number, invoiceDraft: undefined })
+      },
+      slow ? INVOICE_TIMEOUT_MS : WAIT_MS,
+    )
+  }
+
+  /** «Finalizar», con el envío pagado: valida la factura y la asocia, sin volver a cobrar. */
+  const finishInvoice = () => {
+    const number = invoice.trim()
     if (!INVOICE_FORMAT.test(number)) return setInvoiceError(invoiceErrorFor('format'))
     setInvoiceError(null)
     waitForInvoice(() => {
+      if (invoiceCheck === 'sin-respuesta') return setInvoiceError(invoiceErrorFor(invoiceCheck))
       if (invoiceCheck !== 'ok') {
-        if (row.paid && invoiceCheck !== 'sin-respuesta') {
-          updateInternationalShipment(row.id, { invoiceValidated: number, invoiceRejection: invoiceCheck })
-        }
-        setInvoiceError(
-          row.paid && invoiceCheck !== 'sin-respuesta' ? rejectedAfterPayment(invoiceCheck) : invoiceErrorFor(invoiceCheck),
-        )
-        return
+        updateInternationalShipment(row.id, { invoiceValidated: number, invoiceRejection: invoiceCheck })
+        return setInvoiceError(rejectedAfterPayment(invoiceCheck))
       }
-      if (row.paid) {
-        const zonosOk = row.zonosRejected !== true
-        linkInvoice(number, zonosOk, () => (zonosOk ? finish() : setView('PAGADO')))
-        return
-      }
-      updateInternationalShipment(row.id, { invoiceValidated: number, invoiceDraft: undefined })
+      const zonosOk = row.zonosRejected !== true
+      linkInvoice(number, zonosOk, () => (zonosOk ? finish() : setView('PAGADO')))
     })
   }
 
@@ -751,7 +774,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
         <div className={styles.wait} role="status" aria-live="polite">
           {!wait.slow && <span className={styles.spinner} aria-hidden="true" />}
           <h2 className={styles.successTitle}>{t.title}</h2>
-          <p className={styles.successText}>{!wait.slow ? t.text : wait.kind === 'factura' && !row.paid ? INVOICE_SLOW_UNPAID : t.slow}</p>
+          <p className={styles.successText}>{wait.slow ? t.slow : t.text}</p>
           {wait.slow && (
             <Button variant="primary" onClick={goToList}>
               Ir a Mis envíos
@@ -813,6 +836,80 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
     )
   }
 
+  /** Tarjeta «Factura E de exportación» (Figma 17720:74946). Con el envío pagado, valida y asocia «Finalizar». */
+  const invoiceCard = (
+    <section className={styles.invoiceCard} aria-labelledby="invoice-title">
+      <h2 id="invoice-title" className={styles.invoiceTitle}>
+        Factura E de exportación
+      </h2>
+      <p className={styles.invoiceText}>
+        {!row.paid
+          ? 'Para pagar este envío, validá la factura E de la venta de los productos que enviás. Emitila en ARCA con el CUIT de tu cuenta y por el valor declarado, no por el costo del envío.'
+          : invoiceError !== null
+            ? 'El envío ya está pagado. Para terminar, ingresá una factura E válida de la venta de los productos que enviás.'
+            : 'El envío ya está pagado. Para terminar, falta asociar la factura E de la venta de los productos que enviás.'}
+      </p>
+      <div className={styles.invoiceRow}>
+        <div className={styles.narrow}>
+          <Input
+            id="invoice-e"
+            label="N° de factura E"
+            placeholder="0001-00012345"
+            value={invoice}
+            invalid={invoiceError !== null}
+            disabled={validatingInvoice}
+            {...manageForm.field('invoice')}
+            onChange={(event) => changeInvoice(event.currentTarget.value)}
+          />
+        </div>
+        {!row.paid && (
+          <Button
+            variant="secondary"
+            className={styles.invoiceButton}
+            disabled={invoice.trim() === '' || validatingInvoice || invoiceValidated}
+            onClick={validateInvoice}
+          >
+            {validatingInvoice ? 'Validando…' : 'Validar en ARCA'}
+          </Button>
+        )}
+      </div>
+      <span className="visually-hidden" role="status">
+        {validatingInvoice && 'Validando la factura E con ARCA'}
+      </span>
+      {invoiceError !== null && (
+        <Alert
+          tone="danger"
+          title={invoiceError.title}
+          action={
+            invoiceError.canModify === true && !row.paid ? (
+              <button
+                type="button"
+                className={styles.alertAction}
+                onClick={() => navigate(`/internacional?modificar=${row.id}`)}
+              >
+                Modificar envío <span aria-hidden="true">›</span>
+              </button>
+            ) : undefined
+          }
+        >
+          {invoiceError.text}
+        </Alert>
+      )}
+      {invoiceError === null && !row.paid && invoiceValidated && (
+        <Alert tone="success">Factura E validada.{!zonosExpiredUnpaid && ' Ya podés pagar el envío.'}</Alert>
+      )}
+      {invoiceError === null && row.paid && invoice.trim() !== '' && row.invoiceRejection === undefined && invoice.trim() === row.invoiceValidated && (
+        <Alert tone="warning" title="Falta asociar la factura E">
+          El pago ya está acreditado y no se vuelve a cobrar. Tocá «Finalizar» para volver a intentarlo.
+        </Alert>
+      )}
+      <p className={styles.invoiceAmount}>
+        <span>Monto a facturar (valor declarado)</span>
+        <strong>{DECLARED_USD}</strong>
+      </p>
+    </section>
+  )
+
   return (
     <PageContainer width="full">
       <div className={styles.layout}>
@@ -831,7 +928,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
 
         <div className={styles.main}>
           {/* «Stepper gestionar» (Figma 15947:35918): 834 de ancho, 80 de alto, a la altura del Resumen. */}
-          {/* Sin Zonos y sin fines comerciales hay un solo paso (Pago): sin stepper, solo el título. */}
+          {/* Sin Zonos hay un solo paso (Pago): sin stepper, solo el título. */}
           {steps.length > 1 && (
             <StepFlow
               steps={steps}
@@ -840,7 +937,6 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
               completed={stepDone}
               canSelect={canSelectStep}
               onSelect={selectStep}
-              wideStart={stepKeys[0] === 'FACTURA'}
             />
           )}
 
@@ -1066,6 +1162,8 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
               </table>
               </div>
 
+              {view === 'PAGO' && row.commercial && invoiceCard}
+
               <div className={styles.payRow}>
                 {/* En el estado pagado el selector no se muestra (Figma lo deja, deshabilitado). */}
                 {view === 'PAGO' || paidBanner === 'id-expired' ? (
@@ -1145,102 +1243,23 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                   {row.commercial && !invoiceMissing && ' Tu factura E validada se mantiene.'}
                 </Alert>
               )}
-              {view === 'PAGO' && !zonosExpiredUnpaid && invoiceMissing && (
-                <Alert tone="warning">Falta validar la factura E en la pestaña Factura E de ARCA</Alert>
-              )}
             </section>
           )}
 
-          {view === 'FACTURA' && (
-            <section className={styles.section}>
-              <p className={styles.text}>
-                {!row.paid
-                  ? 'Este envío tiene fines comerciales: antes de pagar, validá la factura E de exportación de la venta de los productos que enviás. Se asocia al envío cuando se acredita el pago.'
-                  : invoiceError !== null
-                    ? 'El envío ya está pagado. Para terminar, ingresá una factura E válida de la venta de los productos que enviás.'
-                    : 'El envío ya está pagado. Para terminar, falta asociar la factura E de la venta de los productos que enviás.'}
-              </p>
-              <div className={styles.narrow}>
-                <Input
-                  id="invoice-e"
-                  label="N° de factura E"
-                  placeholder="0001-00012345"
-                  value={invoice}
-                  invalid={invoiceError !== null}
-                  {...manageForm.field('invoice')}
-                  onChange={(event) => changeInvoice(event.currentTarget.value)}
-                />
-              </div>
-              {/* Componente «Qué factura cargar» (Figma 16243:38424): va debajo del campo y antes de la Error Box. */}
-              <div className={styles.invoiceCard}>
-                <p className={styles.invoiceCardTitle}>¿Qué factura tenés que cargar?</p>
-                <ul className={styles.invoiceList}>
-                  <li>La emitís vos en ARCA, con el CUIT de tu cuenta, antes de cargarla acá.</li>
-                  <li>Se factura el valor declarado de los productos que enviás, no el costo del envío.</li>
-                  <li>Cuando la cargues, la validamos con ARCA: que exista, que no esté asociada a otro envío, que la haya emitido tu CUIT y que el monto coincida.</li>
-                </ul>
-                <p className={styles.invoiceAmount}>
-                  <span>Monto a facturar (valor declarado)</span>
-                  <strong>{DECLARED_USD}</strong>
-                </p>
-              </div>
-              {invoiceError !== null && (
-                <Alert
-                  tone="danger"
-                  title={invoiceError.title}
-                  action={
-                    invoiceError.canModify === true && !row.paid ? (
-                      <button
-                        type="button"
-                        className={styles.alertAction}
-                        onClick={() => navigate(`/internacional?modificar=${row.id}`)}
-                      >
-                        Modificar envío <span aria-hidden="true">›</span>
-                      </button>
-                    ) : undefined
-                  }
-                >
-                  {invoiceError.text}
-                </Alert>
-              )}
-              {invoiceError === null && zonosExpiredUnpaid && (
-                <Alert
-                  tone="danger"
-                  title="ID declaración de Zonos vencido"
-                  action={
-                    <button type="button" className={styles.alertAction} onClick={renewZonosId}>
-                      Renovar ID declaración <span aria-hidden="true">›</span>
-                    </button>
-                  }
-                >
-                  Ingresá un nuevo ID de declaración para continuar al pago.
-                  {invoiceValidated && ' Tu factura E validada se mantiene.'}
-                </Alert>
-              )}
-              {invoiceError === null && !zonosExpiredUnpaid && !row.paid && invoiceValidated && (
-                <Alert tone="success">Factura E validada. Ya podés continuar al pago.</Alert>
-              )}
-              {invoiceError === null && row.paid && invoice.trim() !== '' && row.invoiceRejection === undefined && invoice.trim() === row.invoiceValidated && (
-                <Alert tone="warning" title="Falta asociar la factura E">
-                  El pago ya está acreditado y no se vuelve a cobrar. Tocá «Finalizar» para volver a intentarlo.
-                </Alert>
-              )}
-            </section>
-          )}
+          {view === 'FACTURA' && invoiceCard}
 
           <div className={styles.actions}>
             <Button variant="tertiary" onClick={goToList}>
               Cancelar
             </Button>
             <div className={styles.actionsEnd}>
-              {/* Con fines comerciales y el envío pagado no hay «Atrás»; el primer paso tampoco lo tiene. */}
+              {/* Con fines comerciales y el envío pagado no hay «Atrás»; sin Zonos tampoco. */}
               {((view === 'PAGO' && currentStep > 0) ||
-                (view === 'FACTURA' && !row.paid && currentStep > 0) ||
                 (view === 'PAGADO' && !row.commercial && usesZonos && paidBanner === 'id-expired')) && (
                 <Button
                   variant="secondary"
                   size="step"
-                  onClick={() => setView(view === 'PAGO' && row.commercial ? 'FACTURA' : 'TRIBUTOS')}
+                  onClick={() => setView('TRIBUTOS')}
                 >
                   Atrás
                 </Button>
@@ -1266,8 +1285,8 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                 </Button>
               )}
               {view === 'FACTURA' && (
-                <Button variant="primary" size="step" disabled={invoice.trim() === '' || (zonosExpiredUnpaid && invoiceValidated)} onClick={handleInvoiceNext}>
-                  {row.paid ? 'Finalizar' : invoiceValidated ? 'Continuar al pago' : 'Validar'}
+                <Button variant="primary" size="step" disabled={invoice.trim() === ''} onClick={finishInvoice}>
+                  Finalizar
                 </Button>
               )}
             </div>

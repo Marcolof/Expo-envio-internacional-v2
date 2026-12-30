@@ -14,15 +14,12 @@ export type FlowStepId =
   | 'MIS_ENVIOS'
   | 'TRIBUTOS'
   | 'PAGO'
-  | 'FACTURA_E'
   | 'EXITO'
 
 export interface FlowStep {
   readonly id: FlowStepId
   readonly label: string
   readonly group: 'Nuevo envío' | 'Mis envíos y Gestionar'
-  /** Factura E solo existe con fines comerciales. */
-  readonly commercialOnly?: boolean
 }
 
 export const FLOW_STEPS: readonly FlowStep[] = [
@@ -32,7 +29,6 @@ export const FLOW_STEPS: readonly FlowStep[] = [
   { id: 'DESTINO', label: 'Destino', group: 'Nuevo envío' },
   { id: 'MIS_ENVIOS', label: 'Mis envíos', group: 'Mis envíos y Gestionar' },
   { id: 'TRIBUTOS', label: 'Tributos', group: 'Mis envíos y Gestionar' },
-  { id: 'FACTURA_E', label: 'Factura E', group: 'Mis envíos y Gestionar', commercialOnly: true },
   { id: 'PAGO', label: 'Pago', group: 'Mis envíos y Gestionar' },
   { id: 'EXITO', label: 'Éxito', group: 'Mis envíos y Gestionar' },
 ]
