@@ -45,7 +45,7 @@ import { DOCUMENT_CATEGORY, exceedsMeasures, measuresToReview, packageLimits, se
 import type { PackageLimits } from '../rules/serviceAvailability'
 import { ARTICLE_KIND_TEXT, articleTotalPriceUsd, articleTotalWeightKg } from '../types/article.types'
 import type { ArticleKind, DeclaredArticle } from '../types/article.types'
-import { POSTAL_SERVICE_DELIVERY_TIMES, POSTAL_SERVICE_LABELS } from '../types/shipment.types'
+import { POSTAL_SERVICE_LABELS } from '../types/shipment.types'
 import type { InternationalService } from '../types/shipment.types'
 import {
   PHONE_COUNTRY_CODES,
@@ -55,7 +55,7 @@ import {
 } from '../mocks/shipments.mocks'
 import fileTextIcon from '@/assets/icons/file-text-muted.svg'
 
-/** Brecha 5.5 (18/12/2026): «Hasta X kg» al final de cada servicio, como Figma 16077:36396 y DEV. */
+/** Peso máximo que admite cada servicio. */
 const SERVICE_MAX_WEIGHT_TEXT: Record<InternationalService, string> = {
   EMS_PAQUETERIA: 'Hasta 20kg.',
   ENCOMIENDA_INTERNACIONAL: 'Hasta 20kg.',
@@ -1356,7 +1356,7 @@ export function InternationalShipmentPage() {
                         name="postal-service"
                         value={service}
                         label={POSTAL_SERVICE_LABELS[service]}
-                        description={`${POSTAL_SERVICE_DELIVERY_TIMES[service]} ${SERVICE_MAX_WEIGHT_TEXT[service]}`}
+                        description={SERVICE_MAX_WEIGHT_TEXT[service]}
                         disabled={disabledReason !== null}
                         disabledReason={disabledReason ?? undefined}
                         selected={selectedService === service}
