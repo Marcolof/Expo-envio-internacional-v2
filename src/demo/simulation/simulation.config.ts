@@ -353,7 +353,7 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
       {
         id: 'facturaRevalidacion',
         type: 'select',
-        label: 'Al tocar «Confirmar y pagar»',
+        label: 'Al tocar «Pagar»',
         options: [
           { value: 'ok', label: 'Sigue válida: va a Mercado Pago' },
           { value: 'inexistente', label: 'Factura inexistente' },
@@ -365,7 +365,7 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
         defaultValue: 'ok',
         routes: ['/internacional/envios/'],
         steps: ['PAGO'],
-        howToTest: 'Con fines comerciales: «Pagar» › «Confirmar y pagar». Si falla, no se cobra: la tarjeta de la factura muestra el error con el número cargado.',
+        howToTest: 'Con fines comerciales: «Pagar» vuelve a validar la factura; el botón dice «Validando…». Si falla, no se cobra: la tarjeta de la factura muestra el error con el número cargado.',
         ready: true,
       },
       {

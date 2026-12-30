@@ -875,10 +875,3 @@
 .zonosNotRequired {
   margin-top: var(--space-2);
 }
-
-/* Modal «¿Confirmás esta factura E…?»: el renglón de la espera reserva su alto. */
-.confirmText {
-  min-height: 1.5em;
-  margin: 0;
-  text-align: center;
-}

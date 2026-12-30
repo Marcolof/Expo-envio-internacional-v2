@@ -391,11 +391,14 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   const [validatingInvoice, setValidatingInvoice] = useState(false)
   const invoiceTimer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(invoiceTimer.current), [])
+  /** Al tocar «Pagar», la factura se vuelve a validar antes de ir a Mercado Pago. */
+  const [recheckingInvoice, setRecheckingInvoice] = useState(false)
   const stopValidation = () => {
     window.clearTimeout(invoiceTimer.current)
     setValidatingInvoice(false)
+    setRecheckingInvoice(false)
   }
-  /** La ventana de confirmación se abre desde el pie: al cerrarse por la factura, se vuelve al campo. */
+  /** «Pagar» está al pie: si la factura falla, se vuelve al campo. */
   const [focusInvoice, setFocusInvoice] = useState(false)
   useEffect(() => {
     if (!focusInvoice) return
@@ -434,8 +437,6 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   const [invoiceError, setInvoiceError] = useState<InvoiceError | null>(
     row.paid && row.invoiceRejection !== undefined ? rejectedAfterPayment(row.invoiceRejection) : null,
   )
-  /** Modal «¿Confirmás esta factura E para asociar al envío?»; `checking` mientras se revalida. */
-  const [confirmPhase, setConfirmPhase] = useState<'ask' | 'checking' | null>(null)
   const [labelModalOpen, setLabelModalOpen] = useState(false)
   // Regla FV v0.2: campos de formularios cortos (CTA deshabilitado con el campo vacío, FV-06);
   // al salir vacíos muestran su texto de soporte. Los errores de Zonos y ARCA siguen en su aviso.
@@ -648,11 +649,11 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
       linkInvoice(row.invoiceValidated ?? invoice.trim(), row.zonosRejected !== true, () => setView('PAGADO')),
     )
 
-  /** «Confirmar y pagar»: la factura se vuelve a validar antes de ir a Mercado Pago. */
-  const handleConfirmInvoice = () => {
-    setConfirmPhase('checking')
-    window.setTimeout(() => {
-      setConfirmPhase(null)
+  const handlePay = () => {
+    if (!row.commercial) return setPayPhase('security')
+    setRecheckingInvoice(true)
+    invoiceTimer.current = window.setTimeout(() => {
+      setRecheckingInvoice(false)
       if (invoiceRecheck !== 'ok') {
         updateInternationalShipment(row.id, { invoiceValidated: undefined })
         setInvoiceError(invoiceErrorFor(invoiceRecheck))
@@ -661,12 +662,6 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
       }
       setPayPhase('security')
     }, WAIT_MS)
-  }
-
-  const handleOtherInvoice = () => {
-    setConfirmPhase(null)
-    changeInvoice('')
-    setFocusInvoice(true)
   }
 
   /**
@@ -857,7 +852,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
             placeholder="0001-00012345"
             value={invoice}
             invalid={invoiceError !== null}
-            disabled={validatingInvoice}
+            disabled={validatingInvoice || recheckingInvoice}
             {...manageForm.field('invoice')}
             onChange={(event) => changeInvoice(event.currentTarget.value)}
           />
@@ -874,7 +869,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
         )}
       </div>
       <span className="visually-hidden" role="status">
-        {validatingInvoice && 'Validando la factura E con ARCA'}
+        {(validatingInvoice || recheckingInvoice) && 'Validando la factura E con ARCA'}
       </span>
       {invoiceError !== null && (
         <Alert
@@ -935,7 +930,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
               current={currentStep}
               label="Pasos de Gestionar"
               completed={stepDone}
-              canSelect={canSelectStep}
+              canSelect={(index) => !recheckingInvoice && canSelectStep(index)}
               onSelect={selectStep}
             />
           )}
@@ -1259,6 +1254,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                 <Button
                   variant="secondary"
                   size="step"
+                  disabled={recheckingInvoice}
                   onClick={() => setView('TRIBUTOS')}
                 >
                   Atrás
@@ -1273,10 +1269,10 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
                 <Button
                   variant="primary"
                   size="step"
-                  disabled={zonosExpiredUnpaid || invoiceMissing}
-                  onClick={() => (row.commercial ? setConfirmPhase('ask') : setPayPhase('security'))}
+                  disabled={zonosExpiredUnpaid || invoiceMissing || recheckingInvoice}
+                  onClick={handlePay}
                 >
-                  Pagar
+                  {recheckingInvoice ? 'Validando…' : 'Pagar'}
                 </Button>
               )}
               {view === 'PAGADO' && (
@@ -1296,29 +1292,6 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
         <SummaryPanel row={row} />
       </div>
 
-      <Modal
-        isOpen={confirmPhase !== null}
-        onClose={() => setConfirmPhase(null)}
-        closable={confirmPhase !== 'checking'}
-        title="¿Confirmás esta factura E para asociar al envío?"
-        size="md"
-        centered
-        footer={
-          <>
-            <Button variant="secondary" disabled={confirmPhase === 'checking'} onClick={handleOtherInvoice}>
-              Ingresar otra factura E
-            </Button>
-            <Button variant="primary" disabled={confirmPhase === 'checking'} onClick={handleConfirmInvoice}>
-              Confirmar y pagar
-            </Button>
-          </>
-        }
-      >
-        <p className={styles.confirmText}>N° de factura E: {row.invoiceValidated}</p>
-        <p className={styles.confirmText} role="status">
-          {confirmPhase === 'checking' && 'Validando la factura E con ARCA…'}
-        </p>
-      </Modal>
       {payPhase === 'security' && <SecurityCheckModal onPassed={() => setPayPhase('mp')} />}
       {payPhase === 'mp' && (
         <MercadoPagoCheckout amountLabel={MP_TOTAL} onBack={() => setPayPhase(null)} onPaid={handlePaid} />
