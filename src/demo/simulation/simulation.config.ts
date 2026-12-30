@@ -387,6 +387,28 @@ export const SIMULATION_GROUPS: readonly SimulationGroup[] = [
     ],
   },
   {
+    id: 'rotulos',
+    title: 'Rótulos del envío',
+    controls: [
+      {
+        id: 'rotulos',
+        type: 'select',
+        label: 'Al crear cada rótulo',
+        options: [
+          { value: 'ok', label: 'Los dos se crean' },
+          { value: 'correo', label: 'Falla el Rótulo 1' },
+          { value: 'aduana', label: 'Falla el Rótulo 2' },
+          { value: 'ambos', label: 'Fallan los dos' },
+        ],
+        defaultValue: 'ok',
+        routes: ['/internacional/envios'],
+        steps: ['MIS_ENVIOS', 'EXITO'],
+        howToTest: 'En «Pendiente de rótulos», tocá «Crear rótulos» y después «Ver». Si falla, «Reintentar» lo crea.',
+        ready: true,
+      },
+    ],
+  },
+  {
     id: 'finalizar',
     title: 'Confirmación final del envío',
     controls: [

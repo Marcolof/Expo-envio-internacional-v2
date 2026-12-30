@@ -1,0 +1,134 @@
+/* Formulario de aduana: tipografía y colores de un documento impreso, no de Mi Correo. */
+
+.form {
+  width: 700px;
+  border: 1px solid #000;
+  color: #000;
+  font-family: 'Inter', Arial, sans-serif;
+  font-size: 9px;
+  line-height: 1.35;
+}
+
+.head,
+.parties,
+.foot {
+  display: grid;
+  border-bottom: 1px solid #000;
+}
+
+.head {
+  grid-template-columns: 1fr 1.4fr 1fr;
+  align-items: center;
+  padding: 10px 12px;
+}
+
+.operator,
+.heading,
+.code,
+.party,
+.sign {
+  display: flex;
+  flex-direction: column;
+}
+
+.operator strong {
+  font-size: 11px;
+}
+
+.heading {
+  align-items: center;
+}
+
+.heading strong {
+  font-size: 13px;
+}
+
+.code {
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.parties {
+  grid-template-columns: 1fr 1fr;
+}
+
+.party {
+  padding: 8px 12px;
+}
+
+.party + .party {
+  border-left: 1px solid #000;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 5px 8px;
+  border-right: 1px solid #000;
+  border-bottom: 1px solid #000;
+  text-align: left;
+  font-weight: 400;
+}
+
+.table th {
+  font-weight: 700;
+}
+
+.table tr > :last-child {
+  border-right: none;
+}
+
+.categories {
+  padding: 8px 12px;
+  border-bottom: 1px solid #000;
+}
+
+.form .categories ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 5px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.categories li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 11px;
+  height: 11px;
+  border: 1px solid #000;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.foot {
+  grid-template-columns: 1.6fr 1fr;
+  gap: 24px;
+  padding: 8px 12px 10px;
+  border-bottom: none;
+}
+
+.foot p {
+  margin: 0;
+}
+
+.sign {
+  justify-content: space-between;
+  gap: 22px;
+}
+
+.sign > :last-child {
+  border-top: 1px solid #000;
+}

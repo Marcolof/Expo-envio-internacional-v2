@@ -1,10 +1,11 @@
 import { Modal } from '@/shared/ui/Modal'
-import { STATUS_LABELS, contentDeclaredInZonos, shipmentDetails } from '../store/internationalShipments'
+import { statusLabel, contentDeclaredInZonos, shipmentDetails } from '../store/internationalShipments'
+import { DESTINATIONS } from '../mocks/destinations.mocks'
 import type { InternationalShipmentRow } from '../store/internationalShipments'
 import styles from './ShipmentDetailModal.module.css'
 
 /**
- * PM-26 (17/12/2026): «Ver detalle» abre el modal «Detalles del envío internacional»
+ * «Ver detalle» abre el modal «Detalles del envío internacional»
  * (Figma, componente «modal detalle cotización» 11786:87001; pantallas v2.0 16970:53515 y
  * 16970:53705). Reemplaza a la página de detalle del 16/12. Origen, Destino y Datos del paquete
  * en tablas de solo lectura. Los datos de contacto y direcciones son de ejemplo.
@@ -31,23 +32,6 @@ const ORIGIN_ROW: readonly Cell[] = [
   { label: 'Código postal', value: '6500' },
   { label: 'Teléfono', value: '02317 42-1234' },
 ]
-
-interface DestinationContact {
-  readonly phone: string
-  readonly address: string
-  readonly postalCode: string
-  readonly city: string
-  readonly region: string
-  readonly country: string
-}
-
-/** Datos de ejemplo por destino de las filas de Mis envíos. */
-const DESTINATIONS: Readonly<Record<string, DestinationContact>> = {
-  'España - Madrid': { phone: '+34 612 345 678', address: 'Calle de Alcalá 123, 4.º B', postalCode: '28009', city: 'Madrid', region: 'Madrid', country: '🇪🇸 España' },
-  'Estados Unidos - Houston': { phone: '+1 713 555 0142', address: '1200 Main St, Apt 4B', postalCode: '77002', city: 'Houston', region: 'Texas', country: '🇺🇸 Estados Unidos' },
-  'Brasil - Río de Janeiro': { phone: '+55 21 91234-5678', address: 'Av. Atlântica 1702', postalCode: '22021-001', city: 'Río de Janeiro', region: 'Río de Janeiro', country: '🇧🇷 Brasil' },
-  'Andorra - Andorra la Vella': { phone: '+376 812 345', address: 'Av. Meritxell 45', postalCode: 'AD500', city: 'Andorra la Vella', region: '-', country: '🇦🇩 Andorra' },
-}
 
 const formatDecimal = (n: number) => n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
@@ -86,7 +70,7 @@ export function ShipmentDetailModal({ row, onClose }: ShipmentDetailModalProps) 
   )
   const articlesUsd = d.articles.reduce((sum, a) => sum + a.quantity * a.unitPriceUsd, 0)
   const valueUsd = articlesUsd === 0 && contentDeclaredInZonos(row) ? ZONOS_EXAMPLE_VALUE_USD : articlesUsd
-  const status = row.status === 'LISTO' ? `${STATUS_LABELS.LISTO} ${row.readyUntil ?? ''}`.trim() : STATUS_LABELS[row.status]
+  const status = statusLabel(row)
   const envio: Cell[] = [
     { label: 'N° de orden', value: row.id },
     { label: 'Estado', value: status },

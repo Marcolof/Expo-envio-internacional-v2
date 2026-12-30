@@ -1,18 +1,28 @@
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import correoLogo from '@/assets/img/CorreoArgentino-MiCorreo.png'
 import { COUNTRIES } from '@/shared/lib/countries'
+import { cn } from '@/shared/lib/cn'
 import { iso3 } from '@/shared/lib/iso3'
 import { formatUsd } from '@/shared/lib/formatCurrency'
 import { shipmentDetails, useInternationalShipments } from '../store/internationalShipments'
+import { CustomsDeclaration } from '../components/label/CustomsDeclaration'
+import type { ShipmentArticle } from '../store/internationalShipments'
+import { DESTINATIONS } from '../mocks/destinations.mocks'
 import { PHONE_COUNTRY_CODES } from '../mocks/shipments.mocks'
 import styles from './LabelPreviewPage.module.css'
 
 /**
- * Rótulo en pestaña nueva — réplica del visor PDF del navegador con el
- * rótulo internacional propuesto en Figma (16194:37407 / 16194:37451).
+ * Rótulos en pestaña nueva — réplica del visor PDF del navegador con el rótulo
+ * internacional (Figma 16194:37407 / 16194:37451) o, con `?documento=aduana`, la declaración de aduana.
  * Maqueta: los controles del visor no hacen nada; códigos de barras y QR son
  * dibujos generados a partir del número, no códigos legibles.
  */
+
+/** Contenido de ejemplo cuando el envío no tiene artículos cargados en Correo, acorde a su peso. */
+const exampleArticles = (weightKg: number): readonly ShipmentArticle[] => [
+  { name: 'Manta de lana', code: '63.01', quantity: 2, unitPriceUsd: 150, unitWeightKg: weightKg * 0.3, origin: 'AR' },
+  { name: 'Libros', code: '49.01', quantity: 5, unitPriceUsd: 30, unitWeightKg: weightKg * 0.06, origin: 'AR' },
+]
 
 /** Pseudoaleatorio estable a partir de un texto (para barras y QR de maqueta). */
 function seeded(text: string) {
@@ -86,6 +96,7 @@ const ToolbarIcon = ({ d }: { readonly d: string }) => (
 
 export function LabelPreviewPage() {
   const { id } = useParams()
+  const customs = useSearchParams()[0].get('documento') === 'aduana'
   const row = useInternationalShipments().find((item) => item.id === id)
 
   if (row === undefined) {
@@ -110,15 +121,19 @@ export function LabelPreviewPage() {
   const tracking = row.tracking ?? 'RR000000000AR'
   const dial = PHONE_COUNTRY_CODES.find((option) => option.isoCode === iso)?.dialCode
   const service = details.service.toUpperCase().startsWith('EMS') ? 'EMS' : (details.service.split(' ')[0] ?? '').toUpperCase()
-  const units = details.articles.reduce((sum, a) => sum + a.quantity, 0)
-  const declaredKg = details.articles.reduce((sum, a) => sum + a.quantity * a.unitWeightKg, 0)
-  const first = details.articles[0]
-  /** Dirección del destinatario del caso de ejemplo (la fila no la guarda): comercial → Houston, España → Madrid, resto → Montevideo. */
-  const recipientAddress = row.commercial
-    ? { company: 'Houston Imports LLC', street: '1200 Main St', zip: '77002', region: 'Texas', phone: '713 555 0100' }
-    : iso === 'ES'
-      ? { company: 'Distribuidora del Plata', street: 'Calle de Alcalá 123, 4.º B', zip: '28009', region: 'Madrid', phone: '612 345 678' }
-      : { company: 'Distribuidora del Plata', street: 'Av. 18 de Julio 1234, apto. 5', zip: '11200', region: 'Montevideo', phone: '30 12345678' }
+  const articles = details.articles.length === 0 ? exampleArticles(details.weightKg) : details.articles
+  const units = articles.reduce((sum, a) => sum + a.quantity, 0)
+  const declaredKg = articles.reduce((sum, a) => sum + a.quantity * a.unitWeightKg, 0)
+  const first = articles[0]
+  /** La fila no guarda la dirección: es la de ejemplo de cada destino, la misma de «Ver detalle». */
+  const contact = DESTINATIONS[row.destination]
+  const recipientAddress = {
+    company: row.commercial && iso === 'US' ? 'Houston Imports LLC' : null,
+    street: contact?.address ?? 'Calle Principal 123',
+    zip: contact?.postalCode ?? '10000',
+    region: contact === undefined || contact.region === '-' ? city : contact.region,
+    phone: contact?.phone ?? `${dial !== undefined ? `${dial} ` : ''}12345678`,
+  }
 
   return (
     <main className={styles.viewer} aria-label="Visor de PDF (maqueta)">
@@ -165,8 +180,28 @@ export function LabelPreviewPage() {
         </aside>
 
         <section className={styles.canvas}>
-          <div className={styles.page}>
-            {/* Rótulo internacional (Figma 16194:37451) */}
+          <div className={cn(styles.page, customs && styles.pageForm)}>
+            {customs ? (
+              <CustomsDeclaration
+                tracking={tracking}
+                date={row.date}
+                sender={{ name: details.sender, lines: ['Cuenaga 456787', 'CP: 1650 · San Martín', 'Buenos Aires · Argentina'] }}
+                recipient={{
+                  name: row.recipient,
+                  lines: [
+                    recipientAddress.street,
+                    `CP: ${recipientAddress.zip} · ${city}`,
+                    `${recipientAddress.region} · ${countryName}`,
+                    `Tel. ${recipientAddress.phone}`,
+                  ],
+                }}
+                articles={articles}
+                category={row.category}
+                weightKg={details.weightKg}
+                barcode={<Barcode value={tracking} width={150} height={26} />}
+              />
+            ) : (
+            /* Rótulo internacional (Figma 16194:37451) */
             <article className={styles.label} aria-label="Rótulo del envío">
               <div className={styles.head}>
                 <span className={styles.logo}>
@@ -212,13 +247,12 @@ export function LabelPreviewPage() {
               <div className={styles.section}>
                 <strong className={styles.t102}>DESTINATARIO</strong>
                 <span className={styles.t102}>{row.recipient}</span>
-                {/* La fila no guarda la dirección: se usa la del caso de ejemplo según el tipo de envío. */}
-                <span className={styles.t102}>{recipientAddress.company}</span>
+                {recipientAddress.company !== null && <span className={styles.t102}>{recipientAddress.company}</span>}
                 <span className={styles.t102}>{recipientAddress.street}</span>
                 <strong className={styles.t123}>CP: {recipientAddress.zip}</strong>
                 <span className={styles.t102}>{`${city} - ${recipientAddress.region}`.toUpperCase()}</span>
                 <strong className={styles.t123}>{countryName.toUpperCase()}</strong>
-                <span className={styles.t102}>Tel. {dial !== undefined ? `${dial} ` : ''}{recipientAddress.phone}</span>
+                <span className={styles.t102}>Tel. {recipientAddress.phone}</span>
                 <span className={styles.t102}>ID fiscal 12345678900123123</span>
               </div>
 
@@ -236,21 +270,19 @@ export function LabelPreviewPage() {
               <div className={styles.section}>
                 <strong className={styles.t82}>CONTENIDO · {row.category.toUpperCase()}</strong>
                 <span className={styles.t82}>
-                  {/* Con Zonos y sin fines comerciales el contenido no se carga en Correo. */}
-                  {details.articles.length === 0
-                    ? 'Se declara en Zonos'
-                    : details.articles.length <= 3
-                    ? details.articles.map((a) => `${a.name} x${a.quantity}`).join(' · ')
-                    : `${details.articles.length} artículos · ${units} u.`}
+                  {articles.length <= 3
+                    ? articles.map((a) => `${a.name} x${a.quantity}`).join(' · ')
+                    : `${articles.length} artículos · ${units} u.`}
                 </span>
                 {first !== undefined && (
                   <span className={styles.t82}>
-                    Valor declarado {formatUsd(details.articles.reduce((s, a) => s + a.quantity * a.unitPriceUsd, 0))} ·
+                    Valor declarado {formatUsd(articles.reduce((s, a) => s + a.quantity * a.unitPriceUsd, 0))} ·
                     Peso declarado {declaredKg.toLocaleString('es-AR', { maximumFractionDigits: 1 })} kg
                   </span>
                 )}
               </div>
             </article>
+            )}
           </div>
         </section>
       </div>

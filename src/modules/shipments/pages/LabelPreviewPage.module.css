@@ -1,5 +1,5 @@
 /* Visor PDF del navegador (réplica) + rótulo internacional — Figma 16194:37407.
- * Colores y tipografía del visor y del rótulo son de terceros (FG-36), no de Mi Correo. */
+ * Colores y tipografía del visor y del rótulo son de terceros, no de Mi Correo. */
 
 .viewer {
   display: flex;
@@ -119,13 +119,14 @@
 .canvas {
   display: flex;
   flex: 1 1 auto;
-  justify-content: center;
+  justify-content: safe center;
   padding: 2px 0 40px;
   overflow: auto;
 }
 
 /* Página A4 apaisada al 100 % (816 × 577 en Figma), ampliada para que se lea. */
 .page {
+  flex: none;
   width: 816px;
   min-height: 577px;
   padding: 57px 55px;
@@ -276,4 +277,42 @@
 
 .t123 {
   font-size: 12.3px;
+}
+
+/* La declaración ocupa toda la hoja: en ventanas angostas se muestra sin ampliar. */
+@media (max-width: 1320px) {
+  .pageForm {
+    zoom: 1;
+  }
+}
+
+@media (max-width: 767px) {
+  .toolbar {
+    grid-template-columns: 1fr auto;
+  }
+
+  .toolbarStart {
+    min-width: 0;
+  }
+
+  .fileName {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .toolbarCenter,
+  .sidebar {
+    display: none;
+  }
+
+  .page {
+    width: auto;
+    min-height: 0;
+    padding: 16px;
+  }
+
+  .pageForm {
+    zoom: 0.5;
+  }
 }

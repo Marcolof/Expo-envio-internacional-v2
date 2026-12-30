@@ -189,7 +189,7 @@
   border-color: #0f1b46;
 }
 
-/* D-59: «Gestionar» de un envío cancelado (DEV: gris, sin acción). */
+/* «Gestionar» de un envío cancelado (DEV: gris, sin acción). */
 .rowSecondary:disabled {
   background-color: #ffffff;
   border-color: var(--border-default);
@@ -247,7 +247,7 @@
   background-color: var(--surface-sunken);
 }
 
-/* D-59: «Cancelar» en rojo (tone danger de DEV). */
+/* «Cancelar» en rojo (tone danger de DEV). */
 .menuItemDanger {
   color: var(--feedback-danger-text);
 }
@@ -266,7 +266,7 @@
   color: var(--feedback-danger-text);
 }
 
-/* D-29: botones del modal de Arrepentimiento, mismo ancho. */
+/* Botones del modal de Arrepentimiento, mismo ancho. */
 .modalActions {
   display: grid;
   grid-template-columns: 1fr 1fr;

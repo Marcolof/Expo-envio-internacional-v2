@@ -7,7 +7,6 @@ import { Alert } from '@/shared/ui/Alert'
 import { Button } from '@/shared/ui/Button'
 import { Checkbox } from '@/shared/ui/Checkbox'
 import { Input } from '@/shared/ui/Input'
-import { Modal } from '@/shared/ui/Modal'
 import { StepFlow } from '@/shared/ui/StepFlow'
 import { useToast } from '@/shared/ui/Toast'
 // Simulación de la maqueta (Zonos, ARCA). No forma parte del producto.
@@ -15,6 +14,7 @@ import { useSimulated } from '@/demo/simulation'
 import { enterText, useFormValidation } from '@/shared/forms/useFormValidation'
 import { DEMO_STEP_PARAM, getFlowOptions, setFlowStep, useAutofillRequests } from '@/demo/flow/flowProgress'
 import internacionalIcon from '@/assets/icons/internacional.svg'
+import { ShipmentLabelsModal } from '../modals/ShipmentLabelsModal'
 import { MercadoPagoCheckout, SecurityCheckModal } from '../components/manage/PaymentSimulation'
 import {
   REQUOTE_INCREASE_ARS,
@@ -24,6 +24,7 @@ import {
   shipmentDetails,
   updateInternationalShipment,
   useInternationalShipments,
+  labelsReady,
 } from '../store/internationalShipments'
 import { EXCHANGE_RATE_ARS_PER_USD, EXCHANGE_RATE_DATE, EXCHANGE_RATE_LABEL } from '../rules/shipmentCost'
 import type { InternationalShipmentRow } from '../store/internationalShipments'
@@ -148,13 +149,6 @@ function rejectedAfterPayment(code: string): InvoiceError {
 
 function newTracking() {
   return `RR${String(Math.floor(100000000 + Math.random() * 899999999))}AR`
-}
-
-function inThirtyDays() {
-  const date = new Date()
-  date.setDate(date.getDate() + 30)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`
 }
 
 /** «dd/mm/aaaa» + n días (plazo de 5 días del prepago de Zonos). */
@@ -437,8 +431,8 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
   const [invoiceError, setInvoiceError] = useState<InvoiceError | null>(
     row.paid && row.invoiceRejection !== undefined ? rejectedAfterPayment(row.invoiceRejection) : null,
   )
-  const [labelModalOpen, setLabelModalOpen] = useState(false)
-  // Regla FV v0.2: campos de formularios cortos (CTA deshabilitado con el campo vacío, FV-06);
+  const [labelsOpen, setLabelsOpen] = useState(false)
+  // Regla FV v0.2: campos de formularios cortos (CTA deshabilitado con el campo vacío);
   // al salir vacíos muestran su texto de soporte. Los errores de Zonos y ARCA siguen en su aviso.
   const manageForm = useFormValidation({
     zonosId: zonosNotRequired || zonosId.trim() !== '' ? null : enterText('el ID de declaración'),
@@ -518,9 +512,9 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
 
   const finish = () => {
     // Panel de la maqueta: el servicio que confirma el envío puede fallar (Figma 16260:39931).
-    // Sin confirmar no hay rótulo: la fila espera los datos. «Reintentar» vuelve a llamar a esta función.
+    // Sin confirmar no hay rótulos: la fila espera los datos. «Reintentar» vuelve a llamar a esta función.
     if (finishCheck === 'error') {
-      updateInternationalShipment(row.id, { status: 'GENERANDO_TT', readyUntil: undefined })
+      updateInternationalShipment(row.id, { status: 'GENERANDO_TT' })
       setView('ERROR')
       return
     }
@@ -532,7 +526,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
         return
       }
       setWait(null)
-      updateInternationalShipment(row.id, { status: 'LISTO', readyUntil: inThirtyDays() })
+      updateInternationalShipment(row.id, { status: 'LISTO' })
       setView('EXITO')
     }, WAIT_MS)
   }
@@ -552,7 +546,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
       setPaidBanner('kept')
       updateInternationalShipment(row.id, {
         zonosRejected: undefined,
-        ...(invoiceMissing ? { status: 'PENDIENTE_FE' as const } : { status: 'LISTO' as const, readyUntil: inThirtyDays() }),
+        ...(invoiceMissing ? { status: 'PENDIENTE_FE' as const } : { status: 'LISTO' as const }),
       })
       if (renewingId && !row.commercial) {
         setRenewingId(false)
@@ -588,7 +582,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
       paid: true,
       tracking,
       zonosRejected: zonosOk ? undefined : true,
-      ...(zonosOk ? { status: 'LISTO' as const, readyUntil: inThirtyDays() } : { status: 'CADUCADO' as const }),
+      ...(zonosOk ? { status: 'LISTO' as const } : { status: 'CADUCADO' as const }),
     })
     if (row.commercial) {
       const number = row.invoiceValidated ?? invoice.trim()
@@ -620,7 +614,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
       invoiceE: number,
       invoiceValidated: undefined,
       invoiceRejection: undefined,
-      ...(zonosOk ? { status: 'LISTO' as const, readyUntil: inThirtyDays() } : { status: 'CADUCADO' as const }),
+      ...(zonosOk ? { status: 'LISTO' as const } : { status: 'CADUCADO' as const }),
     })
     onLinked()
   }
@@ -719,11 +713,6 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
     })
   }
 
-  const createLabel = () => {
-    window.open(`/rotulo/${row.id}`, '_blank', 'noopener')
-    setLabelModalOpen(true)
-  }
-
   const goToList = () => navigate('/internacional/envios')
 
   /* --- Error al confirmar o al asociar la factura (Figma 16260:39931 y 17451:67945) ------------------------------ */
@@ -792,9 +781,10 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
               <path d="M13 20.5l5 5 9-10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </span>
-          <h2 className={styles.successTitle}>Tu envío está listo para llevar a la sucursal</h2>
+          <h2 className={styles.successTitle}>Tu envío está confirmado</h2>
           <p className={styles.successText}>
-            Imprimí el rótulo, pegalo en el paquete y llevalo a la sucursal dentro de los 30 días posteriores al pago.
+            {labelsReady(row) ? 'Imprimí los dos rótulos y pegalos en el paquete.' : 'Creá los dos rótulos, imprimilos y pegalos en el paquete.'} Tenés 30
+            días desde el pago para llevarlo a la sucursal.
           </p>
           <div className={styles.successCard}>
             <h3>Resumen del envío</h3>
@@ -818,15 +808,15 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
             </dl>
           </div>
           <div className={styles.successActions}>
-            <Button variant="secondary" onClick={createLabel}>
-              Crear rótulo
+            <Button variant="secondary" onClick={() => setLabelsOpen(true)}>
+              {labelsReady(row) ? 'Ver rótulos' : 'Crear rótulos'}
             </Button>
             <Button variant="primary" onClick={goToList}>
               Volver a Mis envíos
             </Button>
           </div>
         </div>
-        <LabelModal isOpen={labelModalOpen} onClose={() => setLabelModalOpen(false)} />
+        <ShipmentLabelsModal row={labelsOpen ? row : null} onClose={() => setLabelsOpen(false)} />
       </PageContainer>
     )
   }
@@ -1090,7 +1080,7 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
 
           {(view === 'PAGO' || view === 'PAGADO') && (
             <section className={styles.section}>
-              {/* Entrada desde «Prepagado en Zonos» (Figma 16297:37616 / 16297:37779). Texto a validar (OPEN-GE-04). */}
+              {/* Entrada desde «Prepagado en Zonos» (Figma 16297:37616 / 16297:37779). */}
               {SHOW_PREPAID_NOTICE && view === 'PAGO' && enteredPrepaid && (
                 <Alert tone="warning" title={`Pagá el envío hasta el ${addDays(row.date, 5)}`}>
                   Ya registramos tu declaración en Zonos (ID {row.zonosId}). Si no pagás el envío dentro de los 5 días del
@@ -1297,24 +1287,5 @@ function ManageShipment({ row }: { readonly row: InternationalShipmentRow }) {
         <MercadoPagoCheckout amountLabel={MP_TOTAL} onBack={() => setPayPhase(null)} onPaid={handlePaid} />
       )}
     </PageContainer>
-  )
-}
-
-function LabelModal({ isOpen, onClose }: { readonly isOpen: boolean; readonly onClose: () => void }) {
-  return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title="Mensaje"
-      size="md"
-      centered
-      footer={
-        <Button variant="primary" onClick={onClose}>
-          Aceptar
-        </Button>
-      }
-    >
-      <p style={{ margin: 0, textAlign: 'center' }}>Mientras procesamos tus rótulos, podés seguir operando con normalidad</p>
-    </Modal>
   )
 }

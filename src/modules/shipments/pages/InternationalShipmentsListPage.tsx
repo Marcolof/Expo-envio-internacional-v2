@@ -9,8 +9,10 @@ import internacionalIcon from '@/assets/icons/internacional.svg'
 import { setFlowStep } from '@/demo/flow/flowProgress'
 import { ScopeSwitch } from '../components/ScopeSwitch'
 import { ShipmentDetailModal } from '../modals/ShipmentDetailModal'
+import { ShipmentLabelsModal } from '../modals/ShipmentLabelsModal'
 import {
-  STATUS_LABELS,
+  labelsReady,
+  statusLabel,
   rowUsesZonos,
   rowMenuOptions,
   updateInternationalShipment,
@@ -40,22 +42,18 @@ function CopyIcon() {
 }
 
 /**
- * Menú de tres puntos. D-59 (21/12/2026, igual al ambiente QA): Ver detalle, Modificar,
- * Imprimir CN23, Arrepentimiento y Cancelar (en rojo). Reglas y tooltips en `rowMenuOptions`.
- * D-29 (03/12/2026): «Arrepentimiento» abre su modal.
+ * Menú de tres puntos: Ver detalle, Modificar, Arrepentimiento y Cancelar (en rojo). Reglas y tooltips en `rowMenuOptions`.
  */
 function RowMenu({
   row,
   onDetail,
   onModify,
-  onPrintCn23,
   onRepent,
   onCancel,
 }: {
   readonly row: InternationalShipmentRow
   readonly onDetail: () => void
   readonly onModify: () => void
-  readonly onPrintCn23: () => void
   readonly onRepent: () => void
   readonly onCancel: () => void
 }) {
@@ -124,7 +122,6 @@ function RowMenu({
           <div ref={menuRef} className={styles.menu} role="menu" style={{ top: position.top, left: position.left }}>
             {item('Ver detalle', { enabled: true }, onDetail)}
             {item('Modificar', options.modify, onModify)}
-            {item('Imprimir CN23', options.cn23, onPrintCn23)}
             {item('Arrepentimiento', options.withdraw, onRepent)}
             {item('Cancelar', options.cancel, onCancel, true)}
           </div>,
@@ -160,7 +157,7 @@ function invoiceCell(row: InternationalShipmentRow) {
 }
 
 /**
- * Columna «Declaración Zonos»: el ID o «Pendiente». D-38 (ambiente QA, 15/12/2026): destino sin
+ * Columna «Declaración Zonos»: el ID o «Pendiente». Destino sin
  * Zonos → «No aplica». Con Zonos y sin fines comerciales, el contenido se declara en Zonos.
  */
 function zonosCell(row: InternationalShipmentRow) {
@@ -170,40 +167,26 @@ function zonosCell(row: InternationalShipmentRow) {
 
 function statusCell(row: InternationalShipmentRow) {
   if (row.status === 'LISTO') {
-    return (
-      <span className={styles.statusReady}>
-        {STATUS_LABELS.LISTO} {row.readyUntil}
-      </span>
-    )
+    return labelsReady(row) ? <span className={styles.statusReady}>{statusLabel(row)}</span> : statusLabel(row)
   }
-  if (row.status === 'CADUCADO') return <span className={styles.statusExpired}>{STATUS_LABELS.CADUCADO}</span>
-  return STATUS_LABELS[row.status]
+  if (row.status === 'CADUCADO') return <span className={styles.statusExpired}>{statusLabel(row)}</span>
+  return statusLabel(row)
 }
 
 /**
  * Mis envíos internacional — Figma 15876:37121.
- * D-05: pendientes y pagados en una sola lista. D-07/D-08: «Gestionar» o «Crear rótulo».
- * D-04: «Crear rótulo» abre el rótulo en una pestaña nueva y acá el modal de aviso.
+ * Pendientes y pagados en una sola lista. «Crear rótulos» y «Ver rótulos» abren el modal de los dos rótulos.
  */
 export function InternationalShipmentsListPage() {
   const navigate = useNavigate()
   const { showToast } = useToast()
   const rows = useInternationalShipments()
-  const [labelModalOpen, setLabelModalOpen] = useState(false)
+  const [labelsRowId, setLabelsRowId] = useState<string | null>(null)
   useEffect(() => setFlowStep('MIS_ENVIOS'), [])
-  // PM-26 (17/12/2026): «Ver detalle» abre el modal «Detalles del envío internacional».
+  // «Ver detalle» abre el modal «Detalles del envío internacional».
   const [detailRow, setDetailRow] = useState<InternationalShipmentRow | null>(null)
   const [toRepent, setToRepent] = useState<InternationalShipmentRow | null>(null)
   const [toCancel, setToCancel] = useState<InternationalShipmentRow | null>(null)
-
-  // D-59: en DEV descarga el PDF del CN23; la maqueta solo avisa.
-  const printCn23 = (row: InternationalShipmentRow) =>
-    showToast(`Descargamos el formulario CN23 del envío ${row.tracking ?? ''}.`.replace(' .', '.'), 'success')
-
-  const createLabel = (row: InternationalShipmentRow) => {
-    window.open(`/rotulo/${row.id}`, '_blank', 'noopener')
-    setLabelModalOpen(true)
-  }
 
   const copyTracking = async (tracking: string) => {
     try {
@@ -252,7 +235,6 @@ export function InternationalShipmentsListPage() {
                     row={row}
                     onDetail={() => setDetailRow(row)}
                     onModify={() => navigate(`/internacional?modificar=${row.id}`)}
-                    onPrintCn23={() => printCn23(row)}
                     onRepent={() => setToRepent(row)}
                     onCancel={() => setToCancel(row)}
                   />
@@ -283,17 +265,25 @@ export function InternationalShipmentsListPage() {
                 </td>
                 <td className={styles.status}>{statusCell(row)}</td>
                 <td className={styles.actionCell}>
-                  {rowAction(row.status) === 'CREAR_ROTULO' ? (
+                  {rowAction(row) === 'CREAR_ROTULOS' ? (
                     // Figma: Buttons 2.0 · Size=S · Primary (más cuadrado que Buttons v1.0).
                     <button
                       type="button"
                       className={`${styles.rowButton} ${styles.rowPrimary}`}
-                      onClick={() => createLabel(row)}
+                      onClick={() => setLabelsRowId(row.id)}
                     >
-                      Crear rótulo
+                      Crear rótulos
                     </button>
-                  ) : rowAction(row.status) === 'VER_DETALLE' ? (
-                    // PM-27 (opción C): estados en proceso, sin acción del usuario.
+                  ) : rowAction(row) === 'VER_ROTULOS' ? (
+                    <button
+                      type="button"
+                      className={`${styles.rowButton} ${styles.rowSecondary}`}
+                      onClick={() => setLabelsRowId(row.id)}
+                    >
+                      Ver rótulos
+                    </button>
+                  ) : rowAction(row) === 'VER_DETALLE' ? (
+                    // Estados en proceso, sin acción del usuario.
                     <button
                       type="button"
                       className={`${styles.rowButton} ${styles.rowSecondary}`}
@@ -302,7 +292,7 @@ export function InternationalShipmentsListPage() {
                       Ver detalle
                     </button>
                   ) : (
-                    // Figma: Buttons 2.0 · Size=S · Secondary. D-59: deshabilitado si está cancelado (DEV).
+                    // Figma: Buttons 2.0 · Size=S · Secondary. Deshabilitado si está cancelado (DEV).
                     <button
                       type="button"
                       className={`${styles.rowButton} ${styles.rowSecondary}`}
@@ -319,20 +309,11 @@ export function InternationalShipmentsListPage() {
         </table>
       </div>
 
-      {/* D-04 / Figma 16125:38673 */}
-      <Modal isOpen={labelModalOpen} onClose={() => setLabelModalOpen(false)} title="Mensaje" size="md" centered
-        footer={
-          <Button variant="primary" onClick={() => setLabelModalOpen(false)}>
-            Aceptar
-          </Button>
-        }
-      >
-        <p className={styles.modalText}>Mientras procesamos tus rótulos, podés seguir operando con normalidad</p>
-      </Modal>
+      <ShipmentLabelsModal row={rows.find((row) => row.id === labelsRowId) ?? null} onClose={() => setLabelsRowId(null)} />
 
       <ShipmentDetailModal row={detailRow} onClose={() => setDetailRow(null)} />
 
-      {/* D-59: Cancelar envío, textos del ambiente QA. */}
+      {/* Cancelar envío: textos del ambiente QA. */}
       <Modal
         isOpen={toCancel !== null}
         onClose={() => setToCancel(null)}
@@ -360,7 +341,7 @@ export function InternationalShipmentsListPage() {
         <p className={`${styles.modalText} ${styles.modalTextDanger}`}>¿Querés cancelar este envío? Va a quedar como Cancelado.</p>
       </Modal>
 
-      {/* D-29: Arrepentimiento (imagen de referencia del usuario). «Arrepentirme» va como botón secundario. */}
+      {/* Arrepentimiento. «Arrepentirme» va como botón secundario. */}
       <Modal
         isOpen={toRepent !== null}
         onClose={() => setToRepent(null)}

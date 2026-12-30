@@ -6,14 +6,14 @@ import { computeShipmentCost, roundCents, type ShipmentCost } from '../rules/shi
  * `sessionStorage`, para que «Guardar» del paso 4 aparezca en la lista.
  *
  * Estados según Figma 15876:37121. Pendientes →
- * «Gestionar»; listos → «Crear rótulo»; caducado → «Gestionar».
+ * «Gestionar»; listos → «Crear rótulos» o «Ver rótulos»; caducado → «Gestionar».
  */
 
 export type InternationalShipmentStatus =
   | 'PENDIENTE_ZONOS'
   | 'PENDIENTE_FE'
   | 'PREPAGADO_ZONOS'
-  /** Decisión propuesta (01/12/2026, Figma 16297:38188): al entrar a Gestionar se recotiza y se avisa. */
+  /** Figma 16297:38188: al entrar a Gestionar se recotiza y se avisa. */
   | 'COTIZACION_VENCIDA'
   | 'LISTO'
   | 'CADUCADO'
@@ -25,6 +25,14 @@ export type InternationalShipmentStatus =
   | 'GENERANDO_TT'
   /** El usuario canceló el envío sin pagar desde el menú ⋮. */
   | 'CANCELADO'
+
+/** Los dos rótulos obligatorios de todo envío internacional. */
+export type ShipmentLabelId = 'correo' | 'aduana'
+
+export const SHIPMENT_LABELS: readonly { readonly id: ShipmentLabelId; readonly name: string }[] = [
+  { id: 'correo', name: 'Rótulo 1: Envío Correo Argentino' },
+  { id: 'aduana', name: 'Rótulo 2: Declaración de Aduana' },
+]
 
 /** Detalle del envío que usan Gestionar, el pago y el Éxito (cada fila conserva el suyo). */
 export interface ShipmentArticle {
@@ -65,8 +73,8 @@ export interface InternationalShipmentRow {
   readonly category: string
   readonly tracking: string | null
   readonly status: InternationalShipmentStatus
-  /** Para «Lista para llevar a sucursal hasta el …». */
-  readonly readyUntil?: string
+  /** Rótulos ya creados y guardados. Sin los dos, el envío queda «Pendiente de rótulos». */
+  readonly labels?: Readonly<Partial<Record<ShipmentLabelId, boolean>>>
   readonly paid: boolean
   readonly details?: ShipmentDetails
   /** Diferencia de precio al recotizar una cotización vencida (ejemplo). */
@@ -159,12 +167,22 @@ export const STATUS_LABELS: Record<InternationalShipmentStatus, string> = {
   PENDIENTE_FE: 'Pagado sin factura E',
   PREPAGADO_ZONOS: 'Prepagado en Zonos · falta pagar el envío',
   COTIZACION_VENCIDA: 'Cotización vencida',
-  LISTO: 'Lista para llevar a sucursal hasta el',
+  LISTO: 'Listo para llevar a la sucursal',
   CADUCADO: 'Caducado',
   PENDIENTE_PAGO: 'Pendiente de pago',
   VALIDANDO_FE: 'Validando Factura E (ARCA)',
   GENERANDO_TT: 'Obteniendo datos del envío (generando T&T)',
   CANCELADO: 'Cancelado',
+}
+
+/** Los dos rótulos están creados. */
+export function labelsReady(row: Pick<InternationalShipmentRow, 'labels'>): boolean {
+  return SHIPMENT_LABELS.every(({ id }) => row.labels?.[id] === true)
+}
+
+/** Estado que ve el usuario: un envío confirmado espera los dos rótulos antes de ir a la sucursal. */
+export function statusLabel(row: Pick<InternationalShipmentRow, 'status' | 'labels'>): string {
+  return row.status === 'LISTO' && !labelsReady(row) ? 'Pendiente de rótulos' : STATUS_LABELS[row.status]
 }
 
 /** El envío va con Zonos (las filas viejas, sin el dato, van con Zonos). */
@@ -215,28 +233,28 @@ const FIGMA_ROWS: readonly InternationalShipmentRow[] = [
   { id: 'f4', date: '26/11/2026', ...GIFT, zonosId: 'ZN9H1D5S7L2KP', tracking: null, status: 'PREPAGADO_ZONOS', paid: false },
   { id: 'f6', date: '26/11/2026', ...GIFT, zonosId: null, tracking: null, status: 'COTIZACION_VENCIDA', paid: false },
   { id: 'f7', date: '26/11/2026', ...COMMERCIAL, zonosId: 'ZN9H1D5S7L2KP', tracking: 'RR967910755AR', status: 'PENDIENTE_FE', paid: true, invoiceValidated: '0001-00012345' },
-  { id: 'f8', date: '26/11/2026', ...GIFT, zonosId: 'ZN9H1D5S7L2KP', tracking: 'RR967910755AR', status: 'LISTO', readyUntil: '23/12/2026', paid: true },
-  { id: 'f9', date: '26/11/2026', ...COMMERCIAL, zonosId: 'ZN9H1D5S7L2KP', tracking: 'RR967910755AR', status: 'LISTO', readyUntil: '23/12/2026', paid: true, invoiceE: '0001-00012345' },
+  { id: 'f8', date: '26/11/2026', ...GIFT, zonosId: 'ZN9H1D5S7L2KP', tracking: 'RR967910755AR', status: 'LISTO', paid: true },
+  { id: 'f9', date: '26/11/2026', ...COMMERCIAL, zonosId: 'ZN9H1D5S7L2KP', tracking: 'RR967910755AR', status: 'LISTO', labels: { correo: true, aduana: true }, paid: true, invoiceE: '0001-00012345' },
   { id: 'f10', date: '26/11/2026', ...GIFT, zonosId: 'ZN6R2T9W4K8MP', tracking: 'RR967910755AR', status: 'CADUCADO', paid: true },
   { id: 'f11', date: '26/11/2026', ...COMMERCIAL, zonosId: 'ZN6R2T9W4K8MP', tracking: 'RR967910755AR', status: 'CADUCADO', paid: true, invoiceE: '0001-00012345' },
   // 02/12/2026: caso Ayuda familiar, también visible en el Backoffice.
-  { id: 'f12', date: '27/11/2026', ...FAMILY_AID, zonosId: 'ZN3F8M1C6V5QT', tracking: 'RR967910769AR', status: 'LISTO', readyUntil: '27/12/2026', paid: true },
+  { id: 'f12', date: '27/11/2026', ...FAMILY_AID, zonosId: 'ZN3F8M1C6V5QT', tracking: 'RR967910769AR', status: 'LISTO', labels: { correo: true }, paid: true },
   // Destinos sin Zonos y estados nuevos vistos en el ambiente QA.
   { id: 'n1', date: '15/12/2026', ...NO_ZONOS_GIFT, zonosId: null, tracking: null, status: 'PENDIENTE_PAGO', paid: false },
   { id: 'n2', date: '15/12/2026', ...NO_ZONOS_COMMERCIAL, zonosId: null, tracking: null, status: 'PENDIENTE_PAGO', paid: false },
   { id: 'n3', date: '15/12/2026', ...NO_ZONOS_COMMERCIAL, zonosId: null, tracking: 'EE967910768AR', status: 'VALIDANDO_FE', paid: true, invoiceE: '0002-00009997' },
   { id: 'n4', date: '15/12/2026', ...NO_ZONOS_GIFT, zonosId: null, tracking: null, status: 'GENERANDO_TT', paid: true },
-  // Ejemplos sin Zonos en «Pagado sin factura E» y «Lista para llevar a sucursal».
+  // Ejemplos sin Zonos en «Pagado sin factura E» y con el envío confirmado.
   { id: 'n5', date: '15/12/2026', ...NO_ZONOS_COMMERCIAL, zonosId: null, tracking: 'EE967910771AR', status: 'PENDIENTE_FE', paid: true, invoiceValidated: '0001-00012345' },
-  { id: 'n6', date: '15/12/2026', ...NO_ZONOS_GIFT, zonosId: null, tracking: 'EE967910785AR', status: 'LISTO', readyUntil: '14/01/2027', paid: true },
-  { id: 'n7', date: '15/12/2026', ...NO_ZONOS_COMMERCIAL, zonosId: null, tracking: 'EE967910799AR', status: 'LISTO', readyUntil: '14/01/2027', paid: true, invoiceE: '0002-00009998' },
+  { id: 'n6', date: '15/12/2026', ...NO_ZONOS_GIFT, zonosId: null, tracking: 'EE967910785AR', status: 'LISTO', paid: true },
+  { id: 'n7', date: '15/12/2026', ...NO_ZONOS_COMMERCIAL, zonosId: null, tracking: 'EE967910799AR', status: 'LISTO', labels: { correo: true, aduana: true }, paid: true, invoiceE: '0002-00009998' },
   // Envíos cancelados, como en el ambiente QA (con y sin Zonos).
   { id: 'c1', date: '15/12/2026', ...NO_ZONOS_GIFT, zonosId: null, tracking: null, status: 'CANCELADO', paid: false },
   { id: 'c2', date: '15/12/2026', ...NO_ZONOS_COMMERCIAL, zonosId: null, tracking: null, status: 'CANCELADO', paid: false },
 ]
 
 // v6 (15/12/2026): filas sin Zonos y estados nuevos; la clave nueva descarta lo guardado antes.
-const STORAGE_KEY = 'micorreo-maqueta:envios-internacionales:v16'
+const STORAGE_KEY = 'micorreo-maqueta:envios-internacionales:v17'
 const listeners = new Set<() => void>()
 
 function load(): readonly InternationalShipmentRow[] {
@@ -274,6 +292,11 @@ export function updateInternationalShipment(id: string, patch: Partial<Omit<Inte
   commit(rows.map((row) => (row.id === id ? { ...row, ...patch } : row)))
 }
 
+/** Guarda un rótulo creado, sin pisar el otro. */
+export function saveShipmentLabel(id: string, label: ShipmentLabelId) {
+  commit(rows.map((row) => (row.id === id ? { ...row, labels: { ...row.labels, [label]: true } } : row)))
+}
+
 export function useInternationalShipments(): readonly InternationalShipmentRow[] {
   return useSyncExternalStore(
     (listener) => {
@@ -288,9 +311,12 @@ export function useInternationalShipments(): readonly InternationalShipmentRow[]
  * Botón de la fila. Mientras se valida la factura E o se
  * genera el N° de seguimiento, el usuario no tiene nada que hacer: la fila ofrece «Ver detalle».
  */
-export function rowAction(status: InternationalShipmentStatus): 'GESTIONAR' | 'CREAR_ROTULO' | 'VER_DETALLE' {
-  if (status === 'VALIDANDO_FE' || status === 'GENERANDO_TT') return 'VER_DETALLE'
-  return status === 'LISTO' ? 'CREAR_ROTULO' : 'GESTIONAR'
+export function rowAction(
+  row: Pick<InternationalShipmentRow, 'status' | 'labels'>,
+): 'GESTIONAR' | 'CREAR_ROTULOS' | 'VER_ROTULOS' | 'VER_DETALLE' {
+  if (row.status === 'VALIDANDO_FE' || row.status === 'GENERANDO_TT') return 'VER_DETALLE'
+  if (row.status !== 'LISTO') return 'GESTIONAR'
+  return labelsReady(row) ? 'VER_ROTULOS' : 'CREAR_ROTULOS'
 }
 
 export interface MenuOption {
@@ -301,7 +327,6 @@ export interface MenuOption {
 
 export interface RowMenuOptions {
   readonly modify: MenuOption
-  readonly cn23: MenuOption
   readonly withdraw: MenuOption
   readonly cancel: MenuOption
 }
@@ -313,7 +338,6 @@ const off = (reason: string): MenuOption => ({ enabled: false, reason })
  * Menú ⋮ de Mis envíos igual al ambiente QA. Reglas y tooltips de DEV:
  * - Modificar y Cancelar: solo sin pagar (incluye «Prepagado en Zonos», que todavía no pagó el envío).
  * - Arrepentimiento: solo pagos.
- * - Imprimir CN23: pagos, sin Zonos (con Zonos «Se declara en Zonos») y con N° de seguimiento.
  * - Cancelado: todo deshabilitado salvo «Ver detalle».
  * DEV también deshabilita Cancelar y Arrepentimiento cuando el envío ya está en camino o salió del
  * país («El envío ya está en camino o salió del país.»); la maqueta no tiene esos estados.
@@ -322,18 +346,8 @@ const off = (reason: string): MenuOption => ({ enabled: false, reason })
 export function rowMenuOptions(row: InternationalShipmentRow): RowMenuOptions {
   const cancelled = row.status === 'CANCELADO'
   const blocked = 'El envío ya está cancelado.'
-  const cn23 = cancelled
-    ? off(blocked)
-    : !row.paid
-      ? off('Disponible cuando el envío esté pago.')
-      : rowUsesZonos(row)
-        ? off('Se declara en Zonos.')
-        : row.tracking === null
-          ? off('Disponible cuando el envío tenga número de seguimiento.')
-          : on
   return {
     modify: !cancelled && !row.paid ? on : off('Solo envíos sin pagar.'),
-    cn23,
     withdraw: !cancelled && row.paid ? on : off(cancelled ? blocked : 'Arrepentimiento es para envíos pagos.'),
     cancel: !cancelled && !row.paid ? on : off(cancelled ? blocked : 'El envío ya está pago. Usá Arrepentimiento.'),
   }
@@ -358,7 +372,7 @@ export function createDemoShipment(
       case 'PAGO':
         return addInternationalShipment({ ...base, tracking: null, status: 'PENDIENTE_PAGO', paid: false }, DEMO_PREFIX)
       case 'EXITO':
-        return addInternationalShipment({ ...base, ...linked, tracking: 'EE123456785AR', status: 'LISTO', readyUntil: '30/12/2026', paid: true }, DEMO_PREFIX)
+        return addInternationalShipment({ ...base, ...linked, tracking: 'EE123456785AR', status: 'LISTO', paid: true }, DEMO_PREFIX)
     }
   }
   const base = {
@@ -376,6 +390,6 @@ export function createDemoShipment(
     case 'PAGO':
       return addInternationalShipment({ ...base, zonosId: 'ZN7K2P9Q4R1XA', tracking: null, status: 'PREPAGADO_ZONOS', paid: false }, DEMO_PREFIX)
     case 'EXITO':
-      return addInternationalShipment({ ...base, ...linked, zonosId: 'ZN7K2P9Q4R1XA', tracking: 'RR123456785AR', status: 'LISTO', readyUntil: '30/12/2026', paid: true }, DEMO_PREFIX)
+      return addInternationalShipment({ ...base, ...linked, zonosId: 'ZN7K2P9Q4R1XA', tracking: 'RR123456785AR', status: 'LISTO', paid: true }, DEMO_PREFIX)
   }
 }
