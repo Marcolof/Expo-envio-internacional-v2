@@ -1,3 +1,4 @@
+import { formatWeightKg } from '@/shared/lib/formatCurrency'
 import { Modal } from '@/shared/ui/Modal'
 import { statusLabel, contentDeclaredInZonos, shipmentDetails } from '../store/internationalShipments'
 import { DESTINATIONS } from '../mocks/destinations.mocks'
@@ -120,7 +121,7 @@ export function ShipmentDetailModal({ row, onClose }: ShipmentDetailModalProps) 
               { label: 'Servicio postal', value: d.service },
               { label: 'Tipo de producto', value: 'Paquete' },
               { label: 'N° de bultos', value: '1' },
-              { label: 'Peso del paquete (contenido + embalaje)', value: `${formatDecimal(d.weightKg)} kg` },
+              { label: 'Peso del paquete (contenido + embalaje)', value: formatWeightKg(d.weightKg) },
             ],
             [
               { label: 'Largo', value: length },

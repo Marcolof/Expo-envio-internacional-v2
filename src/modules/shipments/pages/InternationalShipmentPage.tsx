@@ -439,17 +439,6 @@ export function InternationalShipmentPage() {
     navigate('/internacional/envios')
   }
 
-  /** Figma 11695:15764: el código de país del teléfono se precarga según el país elegido. */
-  useEffect(() => {
-    if (step !== 'DESTINO') return
-    const dial = PHONE_COUNTRY_CODES.find((option) => option.isoCode === country)?.dialCode
-    if (dial !== undefined) {
-      setDestinatario((current) =>
-        current.phoneCountryCode === '-1' ? { ...current, phoneCountryCode: dial } : current,
-      )
-    }
-  }, [step, country])
-
   /* --- Panel de la maqueta: aviso de paso y salto con datos cargados ---------- */
   useEffect(() => {
     const map: Record<InternationalWizardStep, FlowStepId> = {
